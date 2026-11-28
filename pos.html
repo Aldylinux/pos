@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Premium POS</title>
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- Menú lateral -->
+  <aside class="sidebar">
+    <div class="logo-pos">
+      <i class="fas fa-store"></i>
+    </div>
+    <i class="fas fa-th-large active" title="Punto de Venta"></i>
+    <i class="fas fa-box" title="Inventario"></i>
+    <i class="fas fa-users" title="Clientes"></i>
+    <i class="fas fa-file-invoice" title="Historial"></i>
+    <i class="fas fa-cog" title="Configuración"></i>
+  </aside>
+
+  <!-- Catálogo Central -->
+  <main class="main-content">
+    <div class="top-bar">
+      <div class="header-titles">
+        <h2>Premium POS</h2>
+        <p>Modo No Responsable de IVA</p>
+      </div>
+      <div class="search-box">
+        <i class="fas fa-search"></i>
+        <input type="text" id="buscador" placeholder="Buscar producto o código de barras...">
+      </div>
+    </div>
+
+    <div class="categories">
+      <button class="cat-btn active">Todos</button>
+      <button class="cat-btn">Tecnología</button>
+      <button class="cat-btn">Accesorios</button>
+      <button class="cat-btn">Servicios</button>
+    </div>
+
+    <!-- Aquí se inyectan los productos desde JavaScript -->
+    <div class="product-grid" id="grid-productos"></div>
+  </main>
+
+  <!-- Panel lateral de Cobro (Carrito) -->
+  <aside class="cart-panel">
+    <div class="cart-header">
+      <h3>Comprobante Interno</h3>
+      <button class="btn-clear" onclick="vaciarCarrito()" title="Vaciar carrito">
+        <i class="fas fa-trash-alt"></i>
+      </button>
+    </div>
+
+    <!-- Aquí se inyectan los items del carrito desde JavaScript -->
+    <div class="cart-items" id="lista-carrito">
+      <div class="empty-cart">
+        <i class="fas fa-shopping-basket"></i>
+        <p>El carrito está vacío</p>
+      </div>
+    </div>
+
+    <div class="cart-totals">
+      <div class="total-row">
+        <span>Artículos</span>
+        <span id="total-articulos">0</span>
+      </div>
+      <div class="total-row grand-total">
+        <span>Total</span>
+        <span id="gran-total">$0</span>
+      </div>
+      <button class="btn-cobrar" onclick="procesarCobro()">
+        <span>Cobrar</span>
+        <span><i class="fas fa-arrow-right"></i></span>
+      </button>
+    </div>
+  </aside>
+
+  <script src="app.js"></script>
+</body>
+</html>

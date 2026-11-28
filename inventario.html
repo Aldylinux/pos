@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Inventario - Premium POS</title>
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+  <style>
+    /* Estilos para tablas */
+    .data-table { width: 100%; border-collapse: collapse; background: var(--bg-panel); border-radius: 10px; overflow: hidden; box-shadow: 0 4px 6px rgba(0,0,0,0.02); }
+    .data-table th, .data-table td { padding: 15px; text-align: left; border-bottom: 1px solid var(--border-color); }
+    .data-table th { background: #f8fafc; font-weight: 600; color: var(--text-muted); font-size: 13px; text-transform: uppercase; }
+    .data-table td { font-size: 14px; color: var(--text-dark); }
+    .btn-action { background: none; border: none; cursor: pointer; font-size: 16px; margin-right: 10px; color: var(--text-muted); transition: 0.2s; }
+    .btn-action.edit:hover { color: #1976d2; }
+    .btn-action.delete:hover { color: #e53935; }
+    .btn-nuevo { background: var(--text-dark); color: white; padding: 10px 20px; border: none; border-radius: 8px; cursor: pointer; font-weight: 600; transition: 0.3s; text-decoration: none; display: inline-flex; align-items: center; gap: 8px; }
+    .btn-nuevo:hover { background: #1a202c; }
+    /* Ajuste de enlaces del menú */
+    .nav-link { text-decoration: none; display: block; }
+  </style>
+</head>
+<body>
+
+  <!-- Menú lateral unificado -->
+  <aside class="sidebar">
+    <div class="logo-pos"><i class="fas fa-store"></i></div>
+    <a href="pos.html" class="nav-link"><i class="fas fa-th-large" title="Punto de Venta"></i></a>
+    <a href="inventario.html" class="nav-link"><i class="fas fa-box active" title="Inventario"></i></a>
+    <a href="historial.html" class="nav-link"><i class="fas fa-file-invoice" title="Historial"></i></a>
+    <a href="index.html" class="nav-link" style="margin-top: auto; margin-bottom: 20px;"><i class="fas fa-sign-out-alt" title="Salir"></i></a>
+  </aside>
+
+  <main class="main-content" style="padding-right: 25px;">
+    <div class="top-bar">
+      <div class="header-titles">
+        <h2>Inventario</h2>
+        <p>Gestión de productos y stock</p>
+      </div>
+      <button class="btn-nuevo"><i class="fas fa-plus"></i> Nuevo Producto</button>
+    </div>
+
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Código</th>
+          <th>Nombre del Producto</th>
+          <th>Categoría</th>
+          <th>Precio de Venta</th>
+          <th>Stock</th>
+          <th>Acciones</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>7701234</td>
+          <td>Cargador Tipo C 20W Original</td>
+          <td>Tecnología</td>
+          <td>$25.000</td>
+          <td><span style="color: #2e7d32; font-weight: bold;">15 un.</span></td>
+          <td>
+            <button class="btn-action edit"><i class="fas fa-edit"></i></button>
+            <button class="btn-action delete"><i class="fas fa-trash-alt"></i></button>
+          </td>
+        </tr>
+        <tr>
+          <td>7705678</td>
+          <td>Display Redmi Note 14 Pro</td>
+          <td>Repuestos</td>
+          <td>$150.000</td>
+          <td><span style="color: #e53935; font-weight: bold;">2 un.</span></td>
+          <td>
+            <button class="btn-action edit"><i class="fas fa-edit"></i></button>
+            <button class="btn-action delete"><i class="fas fa-trash-alt"></i></button>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </main>
+
+</body>
+</html>

@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Login - Premium POS</title>
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+  <style>
+    /* Estilos exclusivos para el Login */
+    body { justify-content: center; align-items: center; background: var(--bg-app); }
+    .login-container { background: var(--bg-panel); padding: 40px; border-radius: 15px; box-shadow: 0 10px 25px rgba(0,0,0,0.05); width: 100%; max-width: 400px; text-align: center; }
+    .login-container i.fa-store { font-size: 50px; color: #b71c1c; margin-bottom: 15px; }
+    .login-container h2 { margin-bottom: 25px; color: var(--text-dark); }
+    .input-group { margin-bottom: 20px; text-align: left; }
+    .input-group label { display: block; margin-bottom: 8px; font-size: 14px; color: var(--text-muted); font-weight: 600; }
+    .input-group input { width: 100%; padding: 12px; border: 1px solid var(--border-color); border-radius: 8px; font-size: 15px; outline: none; transition: 0.3s; }
+    .input-group input:focus { border-color: #e53935; box-shadow: 0 0 0 3px rgba(229, 57, 53, 0.1); }
+    .btn-login { width: 100%; padding: 15px; background: var(--red-gradient); color: white; border: none; border-radius: 8px; font-size: 16px; font-weight: bold; cursor: pointer; transition: 0.3s; }
+    .btn-login:hover { background: var(--red-gradient-hover); transform: translateY(-2px); }
+  </style>
+</head>
+<body>
+
+  <div class="login-container">
+    <i class="fas fa-store"></i>
+    <h2>Premium POS</h2>
+    <form action="pos.html"> <!-- Temporal: redirige a POS al enviar -->
+      <div class="input-group">
+        <label>Correo Electrónico</label>
+        <input type="email" placeholder="admin@negocio.com" required>
+      </div>
+      <div class="input-group">
+        <label>Contraseña</label>
+        <input type="password" placeholder="••••••••" required>
+      </div>
+      <button type="submit" class="btn-login">Ingresar al Sistema</button>
+    </form>
+  </div>
+
+</body>
+</html>

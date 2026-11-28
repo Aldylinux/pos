@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Historial - Premium POS</title>
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+  <style>
+    /* Se reutilizan los estilos de tabla de inventario */
+    .data-table { width: 100%; border-collapse: collapse; background: var(--bg-panel); border-radius: 10px; overflow: hidden; box-shadow: 0 4px 6px rgba(0,0,0,0.02); }
+    .data-table th, .data-table td { padding: 15px; text-align: left; border-bottom: 1px solid var(--border-color); }
+    .data-table th { background: #f8fafc; font-weight: 600; color: var(--text-muted); font-size: 13px; text-transform: uppercase; }
+    .data-table td { font-size: 14px; color: var(--text-dark); }
+    .nav-link { text-decoration: none; display: block; }
+    .btn-reimprimir { background: var(--bg-app); border: 1px solid var(--border-color); padding: 6px 12px; border-radius: 6px; cursor: pointer; color: var(--text-dark); transition: 0.2s; font-size: 13px; }
+    .btn-reimprimir:hover { background: #e2e8f0; color: #b71c1c; }
+    
+    .caja-resumen { display: flex; gap: 20px; margin-bottom: 25px; }
+    .tarjeta-caja { flex: 1; background: var(--bg-panel); padding: 20px; border-radius: 12px; border: 1px solid var(--border-color); border-left: 4px solid #b71c1c; }
+    .tarjeta-caja h4 { color: var(--text-muted); font-size: 13px; text-transform: uppercase; margin-bottom: 5px; }
+    .tarjeta-caja h2 { color: var(--text-dark); font-size: 24px; }
+  </style>
+</head>
+<body>
+
+  <!-- Menú lateral unificado -->
+  <aside class="sidebar">
+    <div class="logo-pos"><i class="fas fa-store"></i></div>
+    <a href="pos.html" class="nav-link"><i class="fas fa-th-large" title="Punto de Venta"></i></a>
+    <a href="inventario.html" class="nav-link"><i class="fas fa-box" title="Inventario"></i></a>
+    <a href="historial.html" class="nav-link"><i class="fas fa-file-invoice active" title="Historial"></i></a>
+    <a href="index.html" class="nav-link" style="margin-top: auto; margin-bottom: 20px;"><i class="fas fa-sign-out-alt" title="Salir"></i></a>
+  </aside>
+
+  <main class="main-content" style="padding-right: 25px;">
+    <div class="top-bar">
+      <div class="header-titles">
+        <h2>Historial de Ventas</h2>
+        <p>Ventas del día y cuadre de caja</p>
+      </div>
+      <input type="date" class="search-box" style="padding: 10px; border-radius: 8px; border: 1px solid var(--border-color); max-width: 200px;">
+    </div>
+
+    <!-- Resumen rápido de caja -->
+    <div class="caja-resumen">
+      <div class="tarjeta-caja">
+        <h4>Ventas Totales Hoy</h4>
+        <h2>$450.000</h2>
+      </div>
+      <div class="tarjeta-caja" style="border-left-color: #2e7d32;">
+        <h4>Comprobantes Emitidos</h4>
+        <h2>12</h2>
+      </div>
+    </div>
+
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Comprobante</th>
+          <th>Fecha y Hora</th>
+          <th>Cliente (Soporte)</th>
+          <th>Método de Pago</th>
+          <th>Total</th>
+          <th>Acciones</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>NV-0001</strong></td>
+          <td>27/11/2026 14:30</td>
+          <td>Consumidor Final</td>
+          <td>Efectivo</td>
+          <td>$25.000</td>
+          <td><button class="btn-reimprimir"><i class="fas fa-print"></i> Reimprimir</button></td>
+        </tr>
+        <tr>
+          <td><strong>NV-0002</strong></td>
+          <td>27/11/2026 15:45</td>
+          <td>Empresa XYZ S.A.S. (NIT)</td>
+          <td>Nequi</td>
+          <td>$150.000</td>
+          <td><button class="btn-reimprimir"><i class="fas fa-print"></i> Reimprimir</button></td>
+        </tr>
+      </tbody>
+    </table>
+  </main>
+
+</body>
+</html>
