@@ -24,13 +24,13 @@
 </head>
 <body>
 
-  <!-- Menú lateral unificado -->
+  <!-- Menú lateral unificado y corregido -->
   <aside class="sidebar">
     <div class="logo-pos"><i class="fas fa-store"></i></div>
     <a href="pos.html" class="nav-link"><i class="fas fa-th-large" title="Punto de Venta"></i></a>
     <a href="inventario.html" class="nav-link"><i class="fas fa-box" title="Inventario"></i></a>
     <a href="historial.html" class="nav-link"><i class="fas fa-file-invoice active" title="Historial"></i></a>
-    <a href="index.html" class="nav-link" style="margin-top: auto; margin-bottom: 20px;"><i class="fas fa-sign-out-alt" title="Salir"></i></a>
+    <a href="#" class="nav-link" style="margin-top: auto; margin-bottom: 20px;" onclick="cerrarSesion(event)"><i class="fas fa-sign-out-alt" title="Salir"></i></a>
   </aside>
 
   <main class="main-content" style="padding-right: 25px;">
@@ -86,5 +86,29 @@
     </table>
   </main>
 
+  <!-- Script básico para que la función cerrarSesion no falle si haces clic en salir desde esta pantalla -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+    import { getAuth, signOut } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
+    
+    const firebaseConfig = {
+      apiKey: "AIzaSyAp6jTYjesCK55QFi-fk-T-f5ENBAbp5iY",
+      authDomain: "premium-pos-5257d.firebaseapp.com",
+      projectId: "premium-pos-5257d",
+      storageBucket: "premium-pos-5257d.firebasestorage.app",
+      messagingSenderId: "1986300916",
+      appId: "1:1986300916:web:1f8401a9910a5bff3a47a1"
+    };
+    
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    
+    window.cerrarSesion = function(e) {
+      if(e) e.preventDefault();
+      signOut(auth).then(() => {
+        window.location.replace('index.html');
+      });
+    }
+  </script>
 </body>
 </html>

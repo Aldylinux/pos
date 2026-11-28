@@ -1,0 +1,32 @@
+{
+  "negocios": {
+    "9Uo4ZWpWwMUIFlqtuorOcWNWfau1": {
+      "perfil": {
+        "nombre_comercial": "Cell Shopping",
+        "propietario": "Giovanny Andres Ortegon",
+        "documento": "Nit.16075376",
+        "direccion": "Cra 8#5-33 centro, Fresno Tolima",
+        "telefono": "320 640 00 84"
+      },
+      "configuracion_legal": {
+        "prefijo_documento": "NV",
+        "consecutivo_actual": 1,
+        "leyenda": "No Responsable de IVA – Art. 437 Parágrafo 3 Estatuto Tributario"
+      }
+    },
+    "Zt1BetBVwiRLLwWYKairEjf7vdq2": {
+      "perfil": {
+        "nombre_comercial": "TecnoAldy",
+        "propietario": "Ruth Estrella Rivera Mejía",
+        "documento": "24728906-0",
+        "direccion": "Cra 7 # 7-37 Camellón, Fresno, Tolima",
+        "telefono": "302 736 4763"
+      },
+      "configuracion_legal": {
+        "prefijo_documento": "NV",
+        "consecutivo_actual": 1,
+        "leyenda": "No Responsable de IVA – Art. 437 Parágrafo 3 Estatuto Tributario"
+      }
+    }
+  }
+}

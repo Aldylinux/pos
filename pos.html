@@ -9,23 +9,20 @@
 </head>
 <body>
 
-  <!-- Menú lateral -->
+  <!-- Menú lateral unificado -->
   <aside class="sidebar">
-    <div class="logo-pos">
-      <i class="fas fa-store"></i>
-    </div>
-    <i class="fas fa-th-large active" title="Punto de Venta"></i>
-    <i class="fas fa-box" title="Inventario"></i>
-    <i class="fas fa-users" title="Clientes"></i>
-    <i class="fas fa-file-invoice" title="Historial"></i>
-    <i class="fas fa-cog" title="Configuración"></i>
+    <div class="logo-pos"><i class="fas fa-store"></i></div>
+    <a href="pos.html" class="nav-link"><i class="fas fa-th-large active" title="Punto de Venta"></i></a>
+    <a href="inventario.html" class="nav-link"><i class="fas fa-box" title="Inventario"></i></a>
+    <a href="historial.html" class="nav-link"><i class="fas fa-file-invoice" title="Historial"></i></a>
+    <a href="#" class="nav-link" style="margin-top: auto; margin-bottom: 20px;" onclick="cerrarSesion(event)"><i class="fas fa-sign-out-alt" title="Salir"></i></a>
   </aside>
 
   <!-- Catálogo Central -->
   <main class="main-content">
     <div class="top-bar">
       <div class="header-titles">
-        <h2>Premium POS</h2>
+        <h2 id="nombre-negocio-ui">Cargando...</h2>
         <p>Modo No Responsable de IVA</p>
       </div>
       <div class="search-box">
@@ -54,7 +51,6 @@
       </button>
     </div>
 
-    <!-- Aquí se inyectan los items del carrito desde JavaScript -->
     <div class="cart-items" id="lista-carrito">
       <div class="empty-cart">
         <i class="fas fa-shopping-basket"></i>
@@ -78,6 +74,6 @@
     </div>
   </aside>
 
-  <script src="app.js"></script>
+  <script type="module" src="app.js"></script>
 </body>
 </html>

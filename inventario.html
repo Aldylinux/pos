@@ -7,7 +7,6 @@
   <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
   <style>
-    /* Estilos para tablas */
     .data-table { width: 100%; border-collapse: collapse; background: var(--bg-panel); border-radius: 10px; overflow: hidden; box-shadow: 0 4px 6px rgba(0,0,0,0.02); }
     .data-table th, .data-table td { padding: 15px; text-align: left; border-bottom: 1px solid var(--border-color); }
     .data-table th { background: #f8fafc; font-weight: 600; color: var(--text-muted); font-size: 13px; text-transform: uppercase; }
@@ -17,8 +16,24 @@
     .btn-action.delete:hover { color: #e53935; }
     .btn-nuevo { background: var(--text-dark); color: white; padding: 10px 20px; border: none; border-radius: 8px; cursor: pointer; font-weight: 600; transition: 0.3s; text-decoration: none; display: inline-flex; align-items: center; gap: 8px; }
     .btn-nuevo:hover { background: #1a202c; }
-    /* Ajuste de enlaces del menú */
     .nav-link { text-decoration: none; display: block; }
+    .img-thumb { width: 40px; height: 40px; object-fit: cover; border-radius: 8px; border: 1px solid var(--border-color); vertical-align: middle; margin-right: 10px; }
+    
+    .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); display: none; justify-content: center; align-items: center; z-index: 1000; overflow-y: auto; padding: 20px 0; }
+    .modal { background: var(--bg-panel); padding: 30px; border-radius: 15px; width: 100%; max-width: 500px; box-shadow: 0 10px 25px rgba(0,0,0,0.2); margin: auto; }
+    .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; border-bottom: 1px solid var(--border-color); padding-bottom: 10px; }
+    .modal-header h3 { font-size: 18px; color: var(--text-dark); margin: 0; }
+    .close-modal { background: none; border: none; font-size: 20px; color: var(--text-muted); cursor: pointer; }
+    .close-modal:hover { color: #e53935; }
+    .form-group { margin-bottom: 15px; }
+    .form-group label { display: block; margin-bottom: 5px; font-size: 13px; color: var(--text-muted); font-weight: 600; }
+    .form-group input, .form-group select { width: 100%; padding: 10px; border: 1px solid var(--border-color); border-radius: 8px; font-size: 14px; outline: none; }
+    .form-group input:focus, .form-group select:focus { border-color: #e53935; }
+    .modal-footer { display: flex; justify-content: flex-end; gap: 10px; margin-top: 25px; }
+    .btn-cancelar { padding: 10px 20px; background: #f1f5f9; color: var(--text-dark); border: none; border-radius: 8px; cursor: pointer; font-weight: 600; }
+    .btn-cancelar:hover { background: #e2e8f0; }
+    .btn-guardar { padding: 10px 20px; background: var(--red-gradient); color: white; border: none; border-radius: 8px; cursor: pointer; font-weight: 600; }
+    .btn-guardar:hover { background: var(--red-gradient-hover); }
   </style>
 </head>
 <body>
@@ -29,55 +44,103 @@
     <a href="pos.html" class="nav-link"><i class="fas fa-th-large" title="Punto de Venta"></i></a>
     <a href="inventario.html" class="nav-link"><i class="fas fa-box active" title="Inventario"></i></a>
     <a href="historial.html" class="nav-link"><i class="fas fa-file-invoice" title="Historial"></i></a>
-    <a href="index.html" class="nav-link" style="margin-top: auto; margin-bottom: 20px;"><i class="fas fa-sign-out-alt" title="Salir"></i></a>
+    <a href="#" class="nav-link" style="margin-top: auto; margin-bottom: 20px;" onclick="cerrarSesion(event)"><i class="fas fa-sign-out-alt" title="Salir"></i></a>
   </aside>
 
   <main class="main-content" style="padding-right: 25px;">
     <div class="top-bar">
       <div class="header-titles">
         <h2>Inventario</h2>
-        <p>Gestión de productos y stock</p>
+        <p id="nombre-negocio-ui">Cargando...</p>
       </div>
-      <button class="btn-nuevo"><i class="fas fa-plus"></i> Nuevo Producto</button>
+      <button class="btn-nuevo" onclick="abrirModal()"><i class="fas fa-plus"></i> Nuevo Producto</button>
     </div>
 
     <table class="data-table">
       <thead>
         <tr>
-          <th>Código</th>
+          <th>SKU / Código</th>
           <th>Nombre del Producto</th>
           <th>Categoría</th>
-          <th>Precio de Venta</th>
+          <th>Precios (Entrada / Venta)</th>
           <th>Stock</th>
           <th>Acciones</th>
         </tr>
       </thead>
-      <tbody>
-        <tr>
-          <td>7701234</td>
-          <td>Cargador Tipo C 20W Original</td>
-          <td>Tecnología</td>
-          <td>$25.000</td>
-          <td><span style="color: #2e7d32; font-weight: bold;">15 un.</span></td>
-          <td>
-            <button class="btn-action edit"><i class="fas fa-edit"></i></button>
-            <button class="btn-action delete"><i class="fas fa-trash-alt"></i></button>
-          </td>
-        </tr>
-        <tr>
-          <td>7705678</td>
-          <td>Display Redmi Note 14 Pro</td>
-          <td>Repuestos</td>
-          <td>$150.000</td>
-          <td><span style="color: #e53935; font-weight: bold;">2 un.</span></td>
-          <td>
-            <button class="btn-action edit"><i class="fas fa-edit"></i></button>
-            <button class="btn-action delete"><i class="fas fa-trash-alt"></i></button>
-          </td>
-        </tr>
+      <tbody id="tabla-inventario">
       </tbody>
     </table>
   </main>
 
+  <div class="modal-overlay" id="modal-producto">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="modal-titulo">Nuevo Producto</h3>
+        <button class="close-modal" onclick="cerrarModal()">&times;</button>
+      </div>
+      <form id="form-producto">
+        <input type="hidden" id="prod-id">
+        <div style="display: flex; gap: 15px;">
+          <div class="form-group" style="flex: 1;">
+            <label>Código / SKU</label>
+            <input type="text" id="prod-codigo" required>
+          </div>
+          <div class="form-group" style="flex: 2;">
+            <label>Nombre del Producto</label>
+            <input type="text" id="prod-nombre" required>
+          </div>
+        </div>
+
+        <div style="display: flex; gap: 15px;">
+          <div class="form-group" style="flex: 1;">
+            <label>Categoría</label>
+            <select id="prod-categoria">
+              <option value="Tecnología">Tecnología</option>
+              <option value="Accesorios">Accesorios</option>
+              <option value="Repuestos">Repuestos</option>
+              <option value="Servicios">Servicios</option>
+            </select>
+          </div> 
+          <div class="form-group" style="flex: 1;">
+            <label>Stock Disponible</label>
+            <input type="number" id="prod-stock" required min="0">
+          </div>
+        </div>
+
+        <div style="display: flex; gap: 15px;">
+          <div class="form-group" style="flex: 1;">
+            <label>Precio Entrada ($)</label>
+            <input type="text" id="prod-costo" required placeholder="0">
+          </div>
+          <div class="form-group" style="flex: 1;">
+            <label>Precio Venta ($)</label>
+            <input type="text" id="prod-precio" required placeholder="0">
+          </div>
+        </div>
+
+        <!-- Sección de Cámara / Imagen con Vista Previa -->
+        <div class="form-group" style="border: 1px dashed var(--border-color); padding: 15px; border-radius: 8px; background: #f8fafc;">
+          <label style="text-align: center; margin-bottom: 10px;">
+            <i class="fas fa-camera" style="font-size: 20px; color: #b71c1c; margin-bottom: 5px;"></i><br>
+            Tomar Foto o Subir Imagen
+          </label>
+          <!-- capture="environment" fuerza a abrir la cámara trasera en el celular -->
+          <input type="file" id="prod-imagen" accept="image/*" capture="environment" style="padding: 7px; width: 100%; background: white;">
+          <input type="hidden" id="prod-imagen-url">
+          
+          <div id="preview-container" style="display: none; margin-top: 15px; text-align: center;">
+            <img id="img-preview" style="max-width: 100%; max-height: 250px; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); object-fit: contain;">
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn-cancelar" onclick="cerrarModal()">Cancelar</button>
+          <button type="submit" class="btn-guardar">Guardar Producto</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script type="module" src="app_inventario.js"></script>
 </body>
 </html>

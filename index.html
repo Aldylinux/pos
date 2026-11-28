@@ -7,7 +7,6 @@
   <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
   <style>
-    /* Estilos exclusivos para el Login */
     body { justify-content: center; align-items: center; background: var(--bg-app); }
     .login-container { background: var(--bg-panel); padding: 40px; border-radius: 15px; box-shadow: 0 10px 25px rgba(0,0,0,0.05); width: 100%; max-width: 400px; text-align: center; }
     .login-container i.fa-store { font-size: 50px; color: #b71c1c; margin-bottom: 15px; }
@@ -25,18 +24,63 @@
   <div class="login-container">
     <i class="fas fa-store"></i>
     <h2>Premium POS</h2>
-    <form action="pos.html"> <!-- Temporal: redirige a POS al enviar -->
+    <form id="login-form">
       <div class="input-group">
         <label>Correo Electrónico</label>
-        <input type="email" placeholder="admin@negocio.com" required>
+        <input type="email" id="email" placeholder="admin@negocio.com" required>
       </div>
       <div class="input-group">
         <label>Contraseña</label>
-        <input type="password" placeholder="••••••••" required>
+        <input type="password" id="password" placeholder="••••••••" required>
       </div>
-      <button type="submit" class="btn-login">Ingresar al Sistema</button>
+      <button type="submit" class="btn-login" id="btn-submit">Ingresar al Sistema</button>
     </form>
   </div>
 
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+    import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, setPersistence, browserLocalPersistence } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyAp6jTYjesCK55QFi-fk-T-f5ENBAbp5iY",
+      authDomain: "premium-pos-5257d.firebaseapp.com",
+      projectId: "premium-pos-5257d",
+      storageBucket: "premium-pos-5257d.firebasestorage.app",
+      messagingSenderId: "1986300916",
+      appId: "1:1986300916:web:1f8401a9910a5bff3a47a1"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+
+    // Si ya está logueado, llevarlo al POS directamente
+    onAuthStateChanged(auth, (user) => {
+      if (user) {
+        window.location.replace('pos.html');
+      }
+    });
+
+    document.getElementById('login-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const btn = document.getElementById('btn-submit');
+      btn.textContent = "Validando...";
+      
+      const email = document.getElementById('email').value;
+      const password = document.getElementById('password').value;
+      
+      // Aseguramos que Firebase recuerde la sesión en el navegador
+      setPersistence(auth, browserLocalPersistence)
+        .then(() => {
+          return signInWithEmailAndPassword(auth, email, password);
+        })
+        .then(() => {
+          window.location.replace('pos.html');
+        })
+        .catch((error) => {
+          alert("Error: Verifica tu correo y contraseña.");
+          btn.textContent = "Ingresar al Sistema";
+        });
+    });
+  </script>
 </body>
 </html>
