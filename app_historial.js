@@ -41,14 +41,13 @@ setPersistence(auth, browserLocalPersistence).then(() => {
 
       cargarHistorial();
     } else {
-      if (!initialLoad) window.location.replace('index.html');
-      else setTimeout(() => { if(!auth.currentUser) window.location.replace('index.html'); }, 1000);
+      if (!initialLoad) window.location.replace('/');
+      else setTimeout(() => { if(!auth.currentUser) window.location.replace('/'); }, 1000);
     }
   });
 }).catch(console.error);
 
 function cargarHistorial() {
-  // Cargar Perfil para los nombres de arriba
   const perfilRef = ref(db, `negocios/${currentUID}/perfil`);
   onValue(perfilRef, (snapshot) => {
     if (snapshot.exists()) {
@@ -65,7 +64,6 @@ function cargarHistorial() {
     }
   });
 
-  // Cargar Ventas
   const historialRef = ref(db, `negocios/${currentUID}/historial`);
   onValue(historialRef, (snapshot) => {
     historialVentas = [];
@@ -145,6 +143,6 @@ function formatearMoneda(valor) {
 window.cerrarSesion = function(e) {
   if(e) e.preventDefault();
   signOut(auth).then(() => {
-    window.location.replace('/'); // Esto te lleva a la raíz del sitio
+    window.location.replace('/');
   });
 }

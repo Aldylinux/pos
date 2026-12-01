@@ -40,10 +40,10 @@ setPersistence(auth, browserLocalPersistence).then(() => {
       cargarInventario();
     } else {
       if (!initialLoad) {
-          window.location.replace('/'); // Esto te lleva a la raíz del sitio
+          window.location.replace('/');
       } else {
         setTimeout(() => {
-            if(!auth.currentUser) window.location.replace('index.html');
+            if(!auth.currentUser) window.location.replace('/');
         }, 1000);
       }
     }
@@ -269,7 +269,7 @@ function formatearMoneda(valor) {
 
 window.cerrarSesion = function(e) {
   if(e) e.preventDefault();
-  signOut(auth).then(() => window.location.replace('index.html'));
+  signOut(auth).then(() => window.location.replace('/'));
 }
 
 window.activarCamara = function() {

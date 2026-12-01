@@ -6,7 +6,6 @@
   <title>Historial - Premium POS</title>
   
   <link rel="manifest" href="manifest.json">
-  
   <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
   <style>
@@ -68,7 +67,6 @@
     <!-- Menú lateral -->
     <aside class="sidebar">
       <div class="logo-pos"><i class="fas fa-store"></i></div>
-      <!-- NOTA: Le quitamos el .html a todos -->
       <a href="pos" class="nav-link"><i class="fas fa-th-large" title="Punto de Venta"></i></a>
       <a href="inventario" class="nav-link"><i class="fas fa-box" title="Inventario"></i></a>
       <a href="historial" class="nav-link"><i class="fas fa-file-invoice active" title="Historial"></i></a>
@@ -118,7 +116,6 @@
 
 <!-- SCRIPT GLOBAL UNIFICADO CON INSTALADOR PWA -->
 <script>
-  // 1. Modo Oscuro / Claro
   const savedTheme = localStorage.getItem('theme') || 'light';
   document.documentElement.setAttribute('data-theme', savedTheme);
   window.addEventListener('DOMContentLoaded', () => {
@@ -135,7 +132,6 @@
     if(icon) icon.className = newTheme === 'dark' ? 'fas fa-sun' : 'fas fa-moon';
   };
 
-  // 2. Manejo de Menús
   window.toggleDropdown = function(id) {
     const elem = document.getElementById(id);
     const syncDrop = document.getElementById('sync-dropdown');
@@ -161,7 +157,6 @@
     }
   });
 
-  // 3. Detector de Red en Vivo
   window.setNetworkBadge = function(isOnline) {
     const badge = document.getElementById('red-status');
     if (!badge) return;
@@ -176,13 +171,10 @@
     }
   };
 
-  // 4. MOTOR PWA: INSTALACIÓN EN WINDOWS / ANDROID
   let deferredPrompt;
-
-  // Captura el evento de instalación que dispara Windows/Chrome
   window.addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault();
-    deferredPrompt = e; // Lo guardamos para usarlo al hacer clic en el botón
+    deferredPrompt = e; 
   });
 
   window.descargarApp = async function() {
@@ -197,15 +189,13 @@
       }
       deferredPrompt = null;
     } else {
-      alert('La aplicación ya está instalada o tu navegador no soporta la instalación directa.\\nSi usas Chrome o Edge, busca el ícono de instalar (🖥️) en la barra de direcciones arriba a la derecha.');
+      alert('La aplicación ya está instalada o tu navegador no soporta la instalación directa.\nSi usas Chrome o Edge, busca el ícono de instalar (🖥️) en la barra de direcciones arriba a la derecha.');
     }
   };
 
-  // 5. Registrar el Service Worker
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
       navigator.serviceWorker.register('./sw.js')
-        .then(reg => console.log('Service Worker registrado correctamente.', reg))
         .catch(err => console.log('Fallo al registrar Service Worker:', err));
     });
   }

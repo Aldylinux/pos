@@ -30,11 +30,10 @@ onValue(connectedRef, (snap) => {
   if (typeof window.setNetworkBadge === 'function') {
     window.setNetworkBadge(isOnline);
   }
-  // Si regresa el internet, sincroniza las ventas pendientes en segundo plano
   if (isOnline) sincronizarVentasOffline();
 });
 
-// ======================== SESIÓN Y CARGA (OFFLINE FIRST) ========================
+// ======================== SESIÓN Y CARGA ========================
 setPersistence(auth, browserLocalPersistence).then(() => {
   onAuthStateChanged(auth, (user) => {
     if (user) {
@@ -44,17 +43,16 @@ setPersistence(auth, browserLocalPersistence).then(() => {
       const correoUsuarioSpan = document.getElementById('global-correo-usuario');
       if(correoUsuarioSpan) correoUsuarioSpan.textContent = user.email;
 
-      cargarDesdeCacheLocal(); // 1. Carga instantánea sin internet
-      cargarPerfilYProductos(); // 2. Actualización en vivo (si hay red)
+      cargarDesdeCacheLocal(); 
+      cargarPerfilYProductos(); 
       cargarClientes();
     } else {
-      if (!initialLoad) window.location.replace('/'); // Esto te lleva a la raíz del sitio
-      else setTimeout(() => { if(!auth.currentUser) window.location.replace('index.html'); }, 1000);
+      if (!initialLoad) window.location.replace('/');
+      else setTimeout(() => { if(!auth.currentUser) window.location.replace('/'); }, 1000);
     }
   });
 }).catch(console.error);
 
-// 1. Mostrar todo de inmediato usando el almacenamiento del PC
 function cargarDesdeCacheLocal() {
   const cachePerfil = localStorage.getItem('pos_perfil');
   if(cachePerfil) {
@@ -76,7 +74,6 @@ function cargarDesdeCacheLocal() {
   }
 }
 
-// 2. Descargar de Firebase y guardar en Caché
 function cargarPerfilYProductos() {
   const negocioRef = ref(db, `negocios/${currentUID}`);
   get(negocioRef).then((snapshot) => {
@@ -139,7 +136,6 @@ function cargarVendedoresLocales() {
   });
 }
 
-// ======================== RENDERIZADO ========================
 document.getElementById('buscador').addEventListener('input', renderizarProductos);
 document.getElementById('filtro-categoria').addEventListener('change', renderizarProductos);
 
@@ -202,7 +198,6 @@ async function toggleFavorito(event, id, estadoActual) {
 }
 window.toggleFavorito = toggleFavorito;
 
-// ======================== CLIENTES ========================
 function cargarClientes() {
   const clientesRef = ref(db, `negocios/${currentUID}/clientes`);
   onValue(clientesRef, (snapshot) => {
@@ -261,7 +256,6 @@ document.getElementById('form-cliente').addEventListener('submit', async (e) => 
   finally { btn.textContent = "Guardar Cliente"; btn.disabled = false; }
 });
 
-// ======================== CARRITO Y EDICIÓN ========================
 function agregarAlCarrito(id) {
   const producto = productosReales.find(p => p.id === id);
   if (!producto) return;
@@ -363,7 +357,6 @@ function actualizarCarritoHTML() {
   if (spanTotalArticulos) spanTotalArticulos.textContent = `${articulos} Producto(s)`;
 }
 
-// ======================== MODALES ========================
 function abrirModalEditarItem(id) {
   const item = carrito.find(i => i.id === id);
   if (!item) return;
@@ -481,7 +474,7 @@ function calcularCambio() {
 }
 document.getElementById('pago-efectivo-recibido').addEventListener('input', function() { let val = this.value.replace(/\D/g, ''); if(val) { this.value = new Intl.NumberFormat('es-CO').format(val); calcularCambio(); } else { document.getElementById('pago-cambio-texto').textContent = ''; } });
 
-// ======================== PROCESAR COBRO (SOPORTA OFFLINE) ========================
+// ======================== PROCESAR COBRO ========================
 async function procesarCobro() {
   const metodoPago = document.getElementById('metodo-pago-venta').value;
   const clienteFinal = document.getElementById('cliente-venta').value;
@@ -497,12 +490,10 @@ async function procesarCobro() {
   const numComprobante = Math.floor(Math.random() * 10000) + 1; 
   let htmlItems = ''; let itemsVenta = []; 
   
-  // 1. Reducimos el stock localmente de inmediato
   carrito.forEach(item => {
     const subtotal = item.precioFinal * item.cantidad; 
     itemsVenta.push({ id: item.id, nombre: item.nombre, cantidad: item.cantidad, precio_unitario: item.precioFinal, subtotal: subtotal, observacion: item.observacion });
     
-    // Restar de localStorage
     const prodRef = productosReales.find(p => p.id === item.id);
     if(prodRef) prodRef.stock -= item.cantidad;
 
@@ -510,7 +501,6 @@ async function procesarCobro() {
     htmlItems += `<tr><td style="padding: 3px 0;">${item.cantidad}x ${item.nombre} ${obsImpresion}</td><td style="text-align: right; padding: 3px 0; vertical-align: top;">${formatearMoneda(subtotal)}</td></tr>`;
   });
 
-  // Actualizar pantalla y memoria local inmediatamente
   localStorage.setItem('pos_inventario', JSON.stringify(productosReales));
   renderizarProductos();
 
@@ -541,7 +531,6 @@ async function procesarCobro() {
     </div>
   `;
 
-  // Imprimir
   const ventanaImpresion = window.open('', '_blank', 'width=300,height=500');
   ventanaImpresion.document.write(contenidoTiquete);
   ventanaImpresion.document.close();
@@ -574,7 +563,6 @@ async function procesarCobro() {
 }
 window.procesarCobro = procesarCobro;
 
-// ======================== MOTOR OFFLINE ========================
 function guardarVentaOffline(venta, carritoActual) {
   let cola = JSON.parse(localStorage.getItem('pos_ventas_offline') || '[]');
   cola.push({ venta, carritoActual });
@@ -590,7 +578,6 @@ async function sincronizarVentasOffline() {
     try {
       await set(push(ref(db, `negocios/${currentUID}/historial`)), registro.venta);
       const updates = {};
-      // Forzar que el stock de Firebase empate con el que calculamos offline
       registro.carritoActual.forEach(item => {
         const prod = productosReales.find(p => p.id === item.id);
         if(prod) updates[`negocios/${currentUID}/inventario/${item.id}/stock`] = prod.stock;
@@ -603,5 +590,5 @@ async function sincronizarVentasOffline() {
   alert("Las ventas sin conexión se han sincronizado con el servidor.");
 }
 
-function cerrarSesion(e) { if(e) e.preventDefault(); signOut(auth).then(() => window.location.replace('index.html')); }
+function cerrarSesion(e) { if(e) e.preventDefault(); signOut(auth).then(() => window.location.replace('/')); }
 window.cerrarSesion = cerrarSesion;
