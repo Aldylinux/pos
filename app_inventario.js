@@ -40,7 +40,7 @@ setPersistence(auth, browserLocalPersistence).then(() => {
       cargarInventario();
     } else {
       if (!initialLoad) {
-          window.location.replace('index.html');
+          window.location.replace('/'); // Esto te lleva a la raíz del sitio
       } else {
         setTimeout(() => {
             if(!auth.currentUser) window.location.replace('index.html');

@@ -48,7 +48,7 @@ setPersistence(auth, browserLocalPersistence).then(() => {
       cargarPerfilYProductos(); // 2. Actualización en vivo (si hay red)
       cargarClientes();
     } else {
-      if (!initialLoad) window.location.replace('index.html');
+      if (!initialLoad) window.location.replace('/'); // Esto te lleva a la raíz del sitio
       else setTimeout(() => { if(!auth.currentUser) window.location.replace('index.html'); }, 1000);
     }
   });

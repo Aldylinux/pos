@@ -145,6 +145,6 @@ function formatearMoneda(valor) {
 window.cerrarSesion = function(e) {
   if(e) e.preventDefault();
   signOut(auth).then(() => {
-    window.location.replace('index.html');
+    window.location.replace('/'); // Esto te lleva a la raíz del sitio
   });
 }

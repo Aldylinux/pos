@@ -4,7 +4,9 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Inventario - Premium POS</title>
+  
   <link rel="manifest" href="manifest.json">
+  
   <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
   <style>
@@ -81,9 +83,10 @@
     <!-- Menú lateral -->
     <aside class="sidebar">
       <div class="logo-pos"><i class="fas fa-store"></i></div>
-      <a href="pos.html" class="nav-link"><i class="fas fa-th-large" title="Punto de Venta"></i></a>
-      <a href="inventario.html" class="nav-link"><i class="fas fa-box active" title="Inventario"></i></a>
-      <a href="historial.html" class="nav-link"><i class="fas fa-file-invoice" title="Historial"></i></a>
+      <!-- NOTA: Le quitamos el .html a todos -->
+      <a href="pos" class="nav-link"><i class="fas fa-th-large" title="Punto de Venta"></i></a>
+      <a href="inventario" class="nav-link"><i class="fas fa-box active" title="Inventario"></i></a>
+      <a href="historial" class="nav-link"><i class="fas fa-file-invoice" title="Historial"></i></a>
       <div class="theme-switch" onclick="window.toggleTheme()" title="Cambiar tema">
         <i class="fas fa-moon" id="theme-icon"></i>
       </div>
