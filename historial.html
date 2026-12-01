@@ -7,14 +7,13 @@
   <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
   <style>
-    /* Se reutilizan los estilos de tabla de inventario */
     .data-table { width: 100%; border-collapse: collapse; background: var(--bg-panel); border-radius: 10px; overflow: hidden; box-shadow: 0 4px 6px rgba(0,0,0,0.02); }
     .data-table th, .data-table td { padding: 15px; text-align: left; border-bottom: 1px solid var(--border-color); }
-    .data-table th { background: #f8fafc; font-weight: 600; color: var(--text-muted); font-size: 13px; text-transform: uppercase; }
+    .data-table th { background: var(--input-bg); font-weight: 600; color: var(--text-muted); font-size: 13px; text-transform: uppercase; }
     .data-table td { font-size: 14px; color: var(--text-dark); }
     .nav-link { text-decoration: none; display: block; }
     .btn-reimprimir { background: var(--bg-app); border: 1px solid var(--border-color); padding: 6px 12px; border-radius: 6px; cursor: pointer; color: var(--text-dark); transition: 0.2s; font-size: 13px; }
-    .btn-reimprimir:hover { background: #e2e8f0; color: #b71c1c; }
+    .btn-reimprimir:hover { background: var(--border-color); color: #b71c1c; }
     
     .caja-resumen { display: flex; gap: 20px; margin-bottom: 25px; }
     .tarjeta-caja { flex: 1; background: var(--bg-panel); padding: 20px; border-radius: 12px; border: 1px solid var(--border-color); border-left: 4px solid #b71c1c; }
@@ -24,91 +23,176 @@
 </head>
 <body>
 
-  <!-- Menú lateral unificado y corregido -->
-  <aside class="sidebar">
-    <div class="logo-pos"><i class="fas fa-store"></i></div>
-    <a href="pos.html" class="nav-link"><i class="fas fa-th-large" title="Punto de Venta"></i></a>
-    <a href="inventario.html" class="nav-link"><i class="fas fa-box" title="Inventario"></i></a>
-    <a href="historial.html" class="nav-link"><i class="fas fa-file-invoice active" title="Historial"></i></a>
-    <a href="#" class="nav-link" style="margin-top: auto; margin-bottom: 20px;" onclick="cerrarSesion(event)"><i class="fas fa-sign-out-alt" title="Salir"></i></a>
-  </aside>
-
-  <main class="main-content" style="padding-right: 25px;">
-    <div class="top-bar">
-      <div class="header-titles">
-        <h2>Historial de Ventas</h2>
-        <p>Ventas del día y cuadre de caja</p>
+  <!-- Barra Superior Global -->
+  <header class="global-header">
+    <div class="header-brand" id="global-nombre-negocio">Cargando...</div>
+    <div class="header-actions">
+      <!-- Botón de Sincronización -->
+      <div class="sync-btn-group" onclick="toggleDropdown('sync-dropdown')">
+        <span class="sync-badge" id="red-status"><i class="fas fa-wifi"></i> Disponible</span>
+        <i class="fas fa-sync-alt sync-icon"></i>
+        <div class="sync-dropdown" id="sync-dropdown">
+          <h4>Sincronización al día</h4>
+          <p>Todo está disponible para que registres tus ventas</p>
+          <div class="sync-item"><i class="fas fa-check-circle"></i> Ventas</div>
+          <div class="sync-item"><i class="fas fa-check-circle"></i> Productos</div>
+          <div class="sync-item"><i class="fas fa-check-circle"></i> Clientes</div>
+        </div>
       </div>
-      <input type="date" class="search-box" style="padding: 10px; border-radius: 8px; border: 1px solid var(--border-color); max-width: 200px;">
+      
+      <!-- Botón de Perfil -->
+      <div class="profile-btn" onclick="toggleDropdown('profile-dropdown')">
+        <img src="logo.png" onerror="this.outerHTML='<i class=\\'fas fa-store\\' style=\\'color:var(--text-muted);font-size:16px;\\'></i>'">
+        <div class="profile-dropdown" id="profile-dropdown">
+          <div class="profile-header-info">
+            <div class="profile-name" id="global-nombre-usuario">Usuario...</div>
+            <div class="profile-email">
+              <span id="global-correo-usuario">correo@ejemplo.com</span>
+              <i class="far fa-copy" style="cursor: pointer;" title="Copiar correo"></i>
+            </div>
+          </div>
+          <div class="profile-action-btn" onclick="window.descargarApp()">
+            <span><i class="fas fa-desktop" style="margin-right: 10px;"></i> POS para Windows</span>
+            <i class="fas fa-download"></i>
+          </div>
+        </div>
+      </div>
     </div>
+  </header>
 
-    <!-- Resumen rápido de caja -->
-    <div class="caja-resumen">
-      <div class="tarjeta-caja">
-        <h4>Ventas Totales Hoy</h4>
-        <h2>$450.000</h2>
+  <div class="app-container">
+    
+    <!-- Menú lateral -->
+    <aside class="sidebar">
+      <div class="logo-pos"><i class="fas fa-store"></i></div>
+      <a href="pos.html" class="nav-link"><i class="fas fa-th-large" title="Punto de Venta"></i></a>
+      <a href="inventario.html" class="nav-link"><i class="fas fa-box" title="Inventario"></i></a>
+      <a href="historial.html" class="nav-link"><i class="fas fa-file-invoice active" title="Historial"></i></a>
+      <div class="theme-switch" onclick="window.toggleTheme()" title="Cambiar tema">
+        <i class="fas fa-moon" id="theme-icon"></i>
       </div>
-      <div class="tarjeta-caja" style="border-left-color: #2e7d32;">
-        <h4>Comprobantes Emitidos</h4>
-        <h2>12</h2>
+      <a href="#" class="nav-link" style="margin-bottom: 20px;" onclick="cerrarSesion(event)"><i class="fas fa-sign-out-alt" title="Salir"></i></a>
+    </aside>
+
+    <main class="main-content" style="padding-right: 25px;">
+      <div class="top-bar">
+        <div class="header-titles">
+          <h2>Historial de Ventas</h2>
+          <p>Ventas del día y cuadre de caja</p>
+        </div>
+        <input type="date" id="filtro-fecha" class="search-box" style="padding: 10px; border-radius: 8px; border: 1px solid var(--border-color); max-width: 200px; background: var(--input-bg); color: var(--text-dark);">
       </div>
-    </div>
 
-    <table class="data-table">
-      <thead>
-        <tr>
-          <th>Comprobante</th>
-          <th>Fecha y Hora</th>
-          <th>Cliente (Soporte)</th>
-          <th>Método de Pago</th>
-          <th>Total</th>
-          <th>Acciones</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr>
-          <td><strong>NV-0001</strong></td>
-          <td>27/11/2026 14:30</td>
-          <td>Consumidor Final</td>
-          <td>Efectivo</td>
-          <td>$25.000</td>
-          <td><button class="btn-reimprimir"><i class="fas fa-print"></i> Reimprimir</button></td>
-        </tr>
-        <tr>
-          <td><strong>NV-0002</strong></td>
-          <td>27/11/2026 15:45</td>
-          <td>Empresa XYZ S.A.S. (NIT)</td>
-          <td>Nequi</td>
-          <td>$150.000</td>
-          <td><button class="btn-reimprimir"><i class="fas fa-print"></i> Reimprimir</button></td>
-        </tr>
-      </tbody>
-    </table>
-  </main>
+      <div class="caja-resumen">
+        <div class="tarjeta-caja">
+          <h4>Ventas Totales del Día</h4>
+          <h2 id="total-caja-hoy">$0</h2>
+        </div>
+        <div class="tarjeta-caja" style="border-left-color: #2e7d32;">
+          <h4>Comprobantes Emitidos</h4>
+          <h2 id="total-comprobantes-hoy">0</h2>
+        </div>
+      </div>
 
-  <!-- Script básico para que la función cerrarSesion no falle si haces clic en salir desde esta pantalla -->
-  <script type="module">
-    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
-    import { getAuth, signOut } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Comprobante</th>
+            <th>Fecha y Hora</th>
+            <th>Cliente (Soporte)</th>
+            <th>Método de Pago</th>
+            <th>Total</th>
+            <th>Acciones</th>
+          </tr>
+        </thead>
+        <tbody id="tabla-historial">
+        </tbody>
+      </table>
+    </main>
+
+  </div>
+
+<!-- Lógica Global de Interfaz (Temas, Menús, Red y Descarga) -->
+<script>
+  // 1. Modo Oscuro / Claro
+  const savedTheme = localStorage.getItem('theme') || 'light';
+  document.documentElement.setAttribute('data-theme', savedTheme);
+  window.addEventListener('DOMContentLoaded', () => {
+    const icon = document.getElementById('theme-icon');
+    if(icon) icon.className = savedTheme === 'dark' ? 'fas fa-sun' : 'fas fa-moon';
+    updateNetworkStatus(); // Revisar internet al abrir
+  });
+
+  function toggleTheme() {
+    const currentTheme = document.documentElement.getAttribute('data-theme');
+    const newTheme = currentTheme === 'dark' ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', newTheme);
+    localStorage.setItem('theme', newTheme);
+    const icon = document.getElementById('theme-icon');
+    if(icon) icon.className = newTheme === 'dark' ? 'fas fa-sun' : 'fas fa-moon';
+  }
+  window.toggleTheme = toggleTheme;
+
+  // 2. Manejo de Menús Desplegables (Perfil y Sincronización)
+  function toggleDropdown(id) {
+    const elem = document.getElementById(id);
+    if (!elem) return; // Evitar errores si no encuentra el elemento
     
-    const firebaseConfig = {
-      apiKey: "AIzaSyAp6jTYjesCK55QFi-fk-T-f5ENBAbp5iY",
-      authDomain: "premium-pos-5257d.firebaseapp.com",
-      projectId: "premium-pos-5257d",
-      storageBucket: "premium-pos-5257d.firebasestorage.app",
-      messagingSenderId: "1986300916",
-      appId: "1:1986300916:web:1f8401a9910a5bff3a47a1"
-    };
-    
-    const app = initializeApp(firebaseConfig);
-    const auth = getAuth(app);
-    
-    window.cerrarSesion = function(e) {
-      if(e) e.preventDefault();
-      signOut(auth).then(() => {
-        window.location.replace('index.html');
-      });
+    // Cerrar los demás
+    if (id !== 'sync-dropdown') {
+        const syncDrop = document.getElementById('sync-dropdown');
+        if(syncDrop) syncDrop.classList.remove('active');
     }
-  </script>
+    if (id !== 'profile-dropdown') {
+        const profDrop = document.getElementById('profile-dropdown');
+        if(profDrop) profDrop.classList.remove('active');
+    }
+    
+    elem.classList.toggle('active');
+  }
+  // Hacemos la función disponible globalmente
+  window.toggleDropdown = toggleDropdown;
+
+  // Cerrar al hacer clic afuera
+  document.addEventListener('click', function(event) {
+    if (!event.target.closest('.sync-btn-group')) {
+      const syncDrop = document.getElementById('sync-dropdown');
+      if (syncDrop) syncDrop.classList.remove('active');
+    }
+    if (!event.target.closest('.profile-btn')) {
+      const profDrop = document.getElementById('profile-dropdown');
+      if (profDrop) profDrop.classList.remove('active');
+    }
+  });
+
+  // 3. Botón de Descargar POS para Windows
+  function descargarApp() {
+    const profDrop = document.getElementById('profile-dropdown');
+    if(profDrop) profDrop.classList.remove('active');
+    alert('¡Estamos preparando el instalador!\\nPronto podrás instalar Premium POS como una aplicación de escritorio nativa para Windows.');
+  }
+  window.descargarApp = descargarApp;
+
+  // 4. Detector de Red en Vivo
+  function updateNetworkStatus() {
+    const badge = document.getElementById('red-status');
+    if (!badge) return;
+    
+    if (navigator.onLine) {
+      badge.innerHTML = '<i class="fas fa-wifi"></i> Disponible';
+      badge.style.background = '#e0f2fe';
+      badge.style.color = '#0284c7';
+    } else {
+      badge.innerHTML = '<i class="fas fa-cloud-showers-heavy"></i> Sin conexión';
+      badge.style.background = '#fee2e2';
+      badge.style.color = '#dc2626';
+    }
+  }
+  window.updateNetworkStatus = updateNetworkStatus;
+  window.addEventListener('online', updateNetworkStatus);
+  window.addEventListener('offline', updateNetworkStatus);
+</script>
+
+  <script type="module" src="app_historial.js"></script>
 </body>
 </html>

@@ -24,6 +24,12 @@ setPersistence(auth, browserLocalPersistence).then(() => {
     if (user) {
       currentUID = user.uid;
       initialLoad = false;
+      
+      // Mostrar correo en el perfil
+      if(document.getElementById('global-correo-usuario')) {
+        document.getElementById('global-correo-usuario').textContent = user.email;
+      }
+      
       cargarPerfilNegocio();
       cargarInventario();
     } else {
@@ -42,7 +48,19 @@ function cargarPerfilNegocio() {
   const negocioRef = dbRef(db, `negocios/${currentUID}/perfil`);
   onValue(negocioRef, (snapshot) => {
     if (snapshot.exists()) {
-      document.getElementById('nombre-negocio-ui').textContent = snapshot.val().nombre_comercial;
+      const datos = snapshot.val();
+      
+      // Inyectar nombre en la Barra Superior
+      if (document.getElementById('global-nombre-negocio')) {
+        document.getElementById('global-nombre-negocio').textContent = datos.nombre_comercial;
+      }
+      
+      // Inyectar usuario en perfil
+      if (document.getElementById('global-nombre-usuario')) {
+        if(datos.nombre_comercial.includes("TecnoAldy")) document.getElementById('global-nombre-usuario').textContent = "Aldibier Rivera";
+        else if(datos.nombre_comercial.includes("Cell Shopping")) document.getElementById('global-nombre-usuario').textContent = "Giovanny Ortegon";
+        else document.getElementById('global-nombre-usuario').textContent = datos.propietario;
+      }
     }
   });
 }
@@ -288,4 +306,17 @@ window.cerrarSesion = function(e) {
   signOut(auth).then(() => {
     window.location.replace('index.html');
   });
+}
+
+// Funciones para separar "Tomar Foto" de "Subir Galería"
+window.activarCamara = function() {
+  const input = document.getElementById('prod-imagen');
+  input.setAttribute('capture', 'environment'); // Fuerza abrir la cámara en el celular
+  input.click();
+}
+
+window.activarGaleria = function() {
+  const input = document.getElementById('prod-imagen');
+  input.removeAttribute('capture'); // Permite abrir archivos y galería
+  input.click();
 }

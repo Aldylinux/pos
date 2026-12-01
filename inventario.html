@@ -9,7 +9,7 @@
   <style>
     .data-table { width: 100%; border-collapse: collapse; background: var(--bg-panel); border-radius: 10px; overflow: hidden; box-shadow: 0 4px 6px rgba(0,0,0,0.02); }
     .data-table th, .data-table td { padding: 15px; text-align: left; border-bottom: 1px solid var(--border-color); }
-    .data-table th { background: #f8fafc; font-weight: 600; color: var(--text-muted); font-size: 13px; text-transform: uppercase; }
+    .data-table th { background: var(--input-bg); font-weight: 600; color: var(--text-muted); font-size: 13px; text-transform: uppercase; }
     .data-table td { font-size: 14px; color: var(--text-dark); }
     .btn-action { background: none; border: none; cursor: pointer; font-size: 16px; margin-right: 10px; color: var(--text-muted); transition: 0.2s; }
     .btn-action.edit:hover { color: #1976d2; }
@@ -19,7 +19,7 @@
     .nav-link { text-decoration: none; display: block; }
     .img-thumb { width: 40px; height: 40px; object-fit: cover; border-radius: 8px; border: 1px solid var(--border-color); vertical-align: middle; margin-right: 10px; }
     
-    .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); display: none; justify-content: center; align-items: center; z-index: 1000; overflow-y: auto; padding: 20px 0; }
+    .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); display: none; justify-content: center; align-items: center; z-index: 2000; overflow-y: auto; padding: 20px 0; }
     .modal { background: var(--bg-panel); padding: 30px; border-radius: 15px; width: 100%; max-width: 500px; box-shadow: 0 10px 25px rgba(0,0,0,0.2); margin: auto; }
     .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; border-bottom: 1px solid var(--border-color); padding-bottom: 10px; }
     .modal-header h3 { font-size: 18px; color: var(--text-dark); margin: 0; }
@@ -27,7 +27,7 @@
     .close-modal:hover { color: #e53935; }
     .form-group { margin-bottom: 15px; }
     .form-group label { display: block; margin-bottom: 5px; font-size: 13px; color: var(--text-muted); font-weight: 600; }
-    .form-group input, .form-group select { width: 100%; padding: 10px; border: 1px solid var(--border-color); border-radius: 8px; font-size: 14px; outline: none; }
+    .form-group input, .form-group select { width: 100%; padding: 10px; border: 1px solid var(--border-color); border-radius: 8px; font-size: 14px; outline: none; background: var(--input-bg); color: var(--text-dark); }
     .form-group input:focus, .form-group select:focus { border-color: #e53935; }
     .modal-footer { display: flex; justify-content: flex-end; gap: 10px; margin-top: 25px; }
     .btn-cancelar { padding: 10px 20px; background: #f1f5f9; color: var(--text-dark); border: none; border-radius: 8px; cursor: pointer; font-weight: 600; }
@@ -38,44 +38,87 @@
 </head>
 <body>
 
-  <!-- Menú lateral unificado -->
-  <aside class="sidebar">
-    <div class="logo-pos"><i class="fas fa-store"></i></div>
-    <a href="pos.html" class="nav-link"><i class="fas fa-th-large" title="Punto de Venta"></i></a>
-    <a href="inventario.html" class="nav-link"><i class="fas fa-box active" title="Inventario"></i></a>
-    <a href="historial.html" class="nav-link"><i class="fas fa-file-invoice" title="Historial"></i></a>
-    <a href="#" class="nav-link" style="margin-top: auto; margin-bottom: 20px;" onclick="cerrarSesion(event)"><i class="fas fa-sign-out-alt" title="Salir"></i></a>
-  </aside>
-
-  <main class="main-content" style="padding-right: 25px;">
-    <div class="top-bar">
-      <div class="header-titles">
-        <h2>Inventario</h2>
-        <p id="nombre-negocio-ui">Cargando...</p>
+  <!-- Barra Superior Global -->
+  <header class="global-header">
+    <div class="header-brand" id="global-nombre-negocio">Cargando...</div>
+    <div class="header-actions">
+      <!-- Botón de Sincronización -->
+      <div class="sync-btn-group" onclick="toggleDropdown('sync-dropdown')">
+        <span class="sync-badge" id="red-status"><i class="fas fa-wifi"></i> Disponible</span>
+        <i class="fas fa-sync-alt sync-icon"></i>
+        <div class="sync-dropdown" id="sync-dropdown">
+          <h4>Sincronización al día</h4>
+          <p>Todo está disponible para que registres tus ventas</p>
+          <div class="sync-item"><i class="fas fa-check-circle"></i> Ventas</div>
+          <div class="sync-item"><i class="fas fa-check-circle"></i> Productos</div>
+          <div class="sync-item"><i class="fas fa-check-circle"></i> Clientes</div>
+        </div>
       </div>
-      <button class="btn-nuevo" onclick="abrirModal()"><i class="fas fa-plus"></i> Nuevo Producto</button>
+      
+      <!-- Botón de Perfil -->
+      <div class="profile-btn" onclick="toggleDropdown('profile-dropdown')">
+        <img src="logo.png" onerror="this.outerHTML='<i class=\\'fas fa-store\\' style=\\'color:var(--text-muted);font-size:16px;\\'></i>'">
+        <div class="profile-dropdown" id="profile-dropdown">
+          <div class="profile-header-info">
+            <div class="profile-name" id="global-nombre-usuario">Usuario...</div>
+            <div class="profile-email">
+              <span id="global-correo-usuario">correo@ejemplo.com</span>
+              <i class="far fa-copy" style="cursor: pointer;" title="Copiar correo"></i>
+            </div>
+          </div>
+          <div class="profile-action-btn" onclick="window.descargarApp()">
+            <span><i class="fas fa-desktop" style="margin-right: 10px;"></i> POS para Windows</span>
+            <i class="fas fa-download"></i>
+          </div>
+        </div>
+      </div>
     </div>
+  </header>
 
-    <table class="data-table">
-      <thead>
-        <tr>
-          <th>SKU / Código</th>
-          <th>Nombre del Producto</th>
-          <th>Categoría</th>
-          <th>Precios (Entrada / Venta)</th>
-          <th>Stock</th>
-          <th>Acciones</th>
-        </tr>
-      </thead>
-      <tbody id="tabla-inventario">
-      </tbody>
-    </table>
-  </main>
+  <div class="app-container">
+    
+    <!-- Menú lateral -->
+    <aside class="sidebar">
+      <div class="logo-pos"><i class="fas fa-store"></i></div>
+      <a href="pos.html" class="nav-link"><i class="fas fa-th-large" title="Punto de Venta"></i></a>
+      <a href="inventario.html" class="nav-link"><i class="fas fa-box active" title="Inventario"></i></a>
+      <a href="historial.html" class="nav-link"><i class="fas fa-file-invoice" title="Historial"></i></a>
+      <div class="theme-switch" onclick="window.toggleTheme()" title="Cambiar tema">
+        <i class="fas fa-moon" id="theme-icon"></i>
+      </div>
+      <a href="#" class="nav-link" style="margin-bottom: 20px;" onclick="cerrarSesion(event)"><i class="fas fa-sign-out-alt" title="Salir"></i></a>
+    </aside>
+
+    <main class="main-content" style="padding-right: 25px;">
+      <div class="top-bar">
+        <div class="header-titles">
+          <h2>Inventario</h2>
+        </div>
+        <button class="btn-nuevo" onclick="abrirModal()"><i class="fas fa-plus"></i> Nuevo Producto</button>
+      </div>
+
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>SKU / Código</th>
+            <th>Nombre del Producto</th>
+            <th>Categoría</th>
+            <th>Precios (Entrada / Venta)</th>
+            <th>Stock</th>
+            <th>Acciones</th>
+          </tr>
+        </thead>
+        <tbody id="tabla-inventario">
+        </tbody>
+      </table>
+    </main>
+
+  </div>
 
   <div class="modal-overlay" id="modal-producto">
     <div class="modal">
       <div class="modal-header">
-        <h3 id="modal-titulo">Nuevo Producto</h3>
+        <h3 id="modal-titulo" style="color: var(--text-dark);">Nuevo Producto</h3>
         <button class="close-modal" onclick="cerrarModal()">&times;</button>
       </div>
       <form id="form-producto">
@@ -118,18 +161,19 @@
           </div>
         </div>
 
-        <!-- Sección de Cámara / Imagen con Vista Previa -->
-        <div class="form-group" style="border: 1px dashed var(--border-color); padding: 15px; border-radius: 8px; background: #f8fafc;">
-          <label style="text-align: center; margin-bottom: 10px;">
-            <i class="fas fa-camera" style="font-size: 20px; color: #b71c1c; margin-bottom: 5px;"></i><br>
-            Tomar Foto o Subir Imagen
-          </label>
-          <!-- capture="environment" fuerza a abrir la cámara trasera en el celular -->
-          <input type="file" id="prod-imagen" accept="image/*" capture="environment" style="padding: 7px; width: 100%; background: white;">
+        <div class="form-group" style="border: 1px dashed var(--border-color); padding: 15px; border-radius: 8px; background: var(--input-bg);">
+          <div style="display: flex; gap: 10px; justify-content: center; margin-bottom: 15px;">
+            <button type="button" onclick="activarCamara()" style="flex: 1; padding: 12px; background: #e0f2fe; color: #0284c7; border: none; border-radius: 8px; cursor: pointer; font-weight: bold; display: flex; flex-direction: column; align-items: center; gap: 5px; transition: 0.2s;">
+              <i class="fas fa-camera" style="font-size: 24px;"></i> Tomar Foto
+            </button>
+            <button type="button" onclick="activarGaleria()" style="flex: 1; padding: 12px; background: var(--bg-app); color: var(--text-dark); border: 1px solid var(--border-color); border-radius: 8px; cursor: pointer; font-weight: bold; display: flex; flex-direction: column; align-items: center; gap: 5px; transition: 0.2s;">
+              <i class="fas fa-image" style="font-size: 24px;"></i> Subir Archivo
+            </button>
+          </div>
+          <input type="file" id="prod-imagen" accept="image/*" style="display: none;">
           <input type="hidden" id="prod-imagen-url">
-          
-          <div id="preview-container" style="display: none; margin-top: 15px; text-align: center;">
-            <img id="img-preview" style="max-width: 100%; max-height: 250px; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); object-fit: contain;">
+          <div id="preview-container" style="display: none; text-align: center;">
+            <img id="img-preview" style="max-width: 100%; max-height: 200px; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); object-fit: contain;">
           </div>
         </div>
 
@@ -140,6 +184,87 @@
       </form>
     </div>
   </div>
+
+<!-- Lógica Global de Interfaz (Temas, Menús, Red y Descarga) -->
+<script>
+  // 1. Modo Oscuro / Claro
+  const savedTheme = localStorage.getItem('theme') || 'light';
+  document.documentElement.setAttribute('data-theme', savedTheme);
+  window.addEventListener('DOMContentLoaded', () => {
+    const icon = document.getElementById('theme-icon');
+    if(icon) icon.className = savedTheme === 'dark' ? 'fas fa-sun' : 'fas fa-moon';
+    updateNetworkStatus(); // Revisar internet al abrir
+  });
+
+  function toggleTheme() {
+    const currentTheme = document.documentElement.getAttribute('data-theme');
+    const newTheme = currentTheme === 'dark' ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', newTheme);
+    localStorage.setItem('theme', newTheme);
+    const icon = document.getElementById('theme-icon');
+    if(icon) icon.className = newTheme === 'dark' ? 'fas fa-sun' : 'fas fa-moon';
+  }
+  window.toggleTheme = toggleTheme;
+
+  // 2. Manejo de Menús Desplegables (Perfil y Sincronización)
+  function toggleDropdown(id) {
+    const elem = document.getElementById(id);
+    if (!elem) return; // Evitar errores si no encuentra el elemento
+    
+    // Cerrar los demás
+    if (id !== 'sync-dropdown') {
+        const syncDrop = document.getElementById('sync-dropdown');
+        if(syncDrop) syncDrop.classList.remove('active');
+    }
+    if (id !== 'profile-dropdown') {
+        const profDrop = document.getElementById('profile-dropdown');
+        if(profDrop) profDrop.classList.remove('active');
+    }
+    
+    elem.classList.toggle('active');
+  }
+  // Hacemos la función disponible globalmente
+  window.toggleDropdown = toggleDropdown;
+
+  // Cerrar al hacer clic afuera
+  document.addEventListener('click', function(event) {
+    if (!event.target.closest('.sync-btn-group')) {
+      const syncDrop = document.getElementById('sync-dropdown');
+      if (syncDrop) syncDrop.classList.remove('active');
+    }
+    if (!event.target.closest('.profile-btn')) {
+      const profDrop = document.getElementById('profile-dropdown');
+      if (profDrop) profDrop.classList.remove('active');
+    }
+  });
+
+  // 3. Botón de Descargar POS para Windows
+  function descargarApp() {
+    const profDrop = document.getElementById('profile-dropdown');
+    if(profDrop) profDrop.classList.remove('active');
+    alert('¡Estamos preparando el instalador!\\nPronto podrás instalar Premium POS como una aplicación de escritorio nativa para Windows.');
+  }
+  window.descargarApp = descargarApp;
+
+  // 4. Detector de Red en Vivo
+  function updateNetworkStatus() {
+    const badge = document.getElementById('red-status');
+    if (!badge) return;
+    
+    if (navigator.onLine) {
+      badge.innerHTML = '<i class="fas fa-wifi"></i> Disponible';
+      badge.style.background = '#e0f2fe';
+      badge.style.color = '#0284c7';
+    } else {
+      badge.innerHTML = '<i class="fas fa-cloud-showers-heavy"></i> Sin conexión';
+      badge.style.background = '#fee2e2';
+      badge.style.color = '#dc2626';
+    }
+  }
+  window.updateNetworkStatus = updateNetworkStatus;
+  window.addEventListener('online', updateNetworkStatus);
+  window.addEventListener('offline', updateNetworkStatus);
+</script>
 
   <script type="module" src="app_inventario.js"></script>
 </body>

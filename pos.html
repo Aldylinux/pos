@@ -3,76 +3,416 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Premium POS</title>
+  <title>Premium POS - TecnoAldy</title>
   <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
-  <!-- Menú lateral unificado -->
-  <aside class="sidebar">
-    <div class="logo-pos"><i class="fas fa-store"></i></div>
-    <a href="pos.html" class="nav-link"><i class="fas fa-th-large active" title="Punto de Venta"></i></a>
-    <a href="inventario.html" class="nav-link"><i class="fas fa-box" title="Inventario"></i></a>
-    <a href="historial.html" class="nav-link"><i class="fas fa-file-invoice" title="Historial"></i></a>
-    <a href="#" class="nav-link" style="margin-top: auto; margin-bottom: 20px;" onclick="cerrarSesion(event)"><i class="fas fa-sign-out-alt" title="Salir"></i></a>
-  </aside>
-
-  <!-- Catálogo Central -->
-  <main class="main-content">
-    <div class="top-bar">
-      <div class="header-titles">
-        <h2 id="nombre-negocio-ui">Cargando...</h2>
-        <p>Modo No Responsable de IVA</p>
+  <!-- Barra Superior Global -->
+  <header class="global-header">
+    <div class="header-brand" id="global-nombre-negocio">Cargando...</div>
+    
+    <div class="header-actions">
+      <!-- Botón de Sincronización -->
+      <div class="sync-btn-group" onclick="toggleDropdown('sync-dropdown')">
+        <span class="sync-badge" id="red-status"><i class="fas fa-wifi"></i> Disponible</span>
+        <i class="fas fa-sync-alt sync-icon"></i>
+        
+        <div class="sync-dropdown" id="sync-dropdown">
+          <h4>Sincronización al día</h4>
+          <p>Todo está disponible para que registres tus ventas</p>
+          <div class="sync-item"><i class="fas fa-check-circle"></i> Ventas</div>
+          <div class="sync-item"><i class="fas fa-check-circle"></i> Productos</div>
+          <div class="sync-item"><i class="fas fa-check-circle"></i> Clientes</div>
+        </div>
       </div>
-      <div class="search-box">
-        <i class="fas fa-search"></i>
-        <input type="text" id="buscador" placeholder="Buscar producto o código de barras...">
-      </div>
-    </div>
-
-    <div class="categories">
-      <button class="cat-btn active">Todos</button>
-      <button class="cat-btn">Tecnología</button>
-      <button class="cat-btn">Accesorios</button>
-      <button class="cat-btn">Servicios</button>
-    </div>
-
-    <!-- Aquí se inyectan los productos desde JavaScript -->
-    <div class="product-grid" id="grid-productos"></div>
-  </main>
-
-  <!-- Panel lateral de Cobro (Carrito) -->
-  <aside class="cart-panel">
-    <div class="cart-header">
-      <h3>Comprobante Interno</h3>
-      <button class="btn-clear" onclick="vaciarCarrito()" title="Vaciar carrito">
-        <i class="fas fa-trash-alt"></i>
-      </button>
-    </div>
-
-    <div class="cart-items" id="lista-carrito">
-      <div class="empty-cart">
-        <i class="fas fa-shopping-basket"></i>
-        <p>El carrito está vacío</p>
+      
+      <!-- Botón de Perfil con Logo -->
+      <div class="profile-btn" onclick="toggleDropdown('profile-dropdown')">
+        <img src="logo.png" onerror="this.outerHTML='<i class=\\'fas fa-store\\' style=\\'color:var(--text-muted);font-size:16px;\\'></i>'">
+        
+        <div class="profile-dropdown" id="profile-dropdown">
+          <div class="profile-header-info">
+            <div class="profile-name" id="global-nombre-usuario">Usuario...</div>
+            <div class="profile-email">
+              <span id="global-correo-usuario">correo@ejemplo.com</span>
+              <i class="far fa-copy" style="cursor: pointer;" title="Copiar correo"></i>
+            </div>
+          </div>
+          <div class="profile-action-btn" onclick="window.descargarApp()">
+            <span><i class="fas fa-desktop" style="margin-right: 10px;"></i> POS para Windows</span>
+            <i class="fas fa-download"></i>
+          </div>
+        </div>
       </div>
     </div>
+  </header>
 
-    <div class="cart-totals">
-      <div class="total-row">
-        <span>Artículos</span>
-        <span id="total-articulos">0</span>
+  <div class="app-container">
+    
+    <aside class="sidebar">
+      <div class="logo-pos"><i class="fas fa-store"></i></div>
+      <a href="pos.html" class="nav-link"><i class="fas fa-th-large active" title="Punto de Venta"></i></a>
+      <a href="inventario.html" class="nav-link"><i class="fas fa-box" title="Inventario"></i></a>
+      <a href="historial.html" class="nav-link"><i class="fas fa-file-invoice" title="Historial"></i></a>
+      <div class="theme-switch" onclick="window.toggleTheme()" title="Cambiar tema">
+        <i class="fas fa-moon" id="theme-icon"></i>
       </div>
-      <div class="total-row grand-total">
-        <span>Total</span>
-        <span id="gran-total">$0</span>
+      <a href="#" class="nav-link" style="margin-bottom: 20px;" onclick="cerrarSesion(event)"><i class="fas fa-sign-out-alt" title="Salir"></i></a>
+    </aside>
+
+    <main class="main-content">
+      <div class="top-bar" style="margin-bottom: 15px;">
+        <div class="search-box" style="max-width: 500px;">
+          <i class="fas fa-search"></i>
+          <input type="text" id="buscador" placeholder="Buscar productos por nombre o SKU...">
+        </div>
+        <div class="categories" style="margin-bottom: 0; padding-bottom: 0; flex: 1; justify-content: flex-end; display: flex; gap: 10px;">
+          <select id="filtro-categoria" class="cat-btn active" style="outline: none; cursor: pointer; padding-right: 30px; appearance: auto;">
+            <option value="Todos">Todas las Categorías</option>
+            <option value="Tecnología">Tecnología</option>
+            <option value="Accesorios">Accesorios</option>
+            <option value="Repuestos">Repuestos</option>
+            <option value="Servicios">Servicios</option>
+          </select>
+          <button class="cat-btn" style="background: var(--input-bg); border-color: transparent;" title="Lector de código de barras"><i class="fas fa-barcode"></i></button>
+        </div>
       </div>
-      <button class="btn-cobrar" onclick="procesarCobro()">
-        <span>Cobrar</span>
-        <span><i class="fas fa-arrow-right"></i></span>
-      </button>
+      <div class="product-grid" id="grid-productos"></div>
+    </main>
+
+    <aside class="cart-panel">
+      <div class="cart-header" style="border-bottom: none; margin-bottom: 5px; padding-bottom: 0;">
+        <h3 style="display: flex; align-items: center; gap: 8px;">Factura de venta <i class="fas fa-bolt" style="color: #6366f1; background: #e0e7ff; padding: 4px 6px; border-radius: 50%; font-size: 10px;"></i></h3>
+        <div style="display: flex; gap: 10px; color: var(--text-muted);">
+          <i class="fas fa-print" title="Imprimir vista previa"></i>
+          <i class="fas fa-cog"></i>
+        </div>
+      </div>
+
+      <div class="pos-selectors" style="margin-bottom: 20px;">
+        <div style="display: flex; gap: 10px; margin-bottom: 10px;">
+          <div style="flex: 1;">
+            <label style="font-size: 11px; color: var(--text-muted); display: block; margin-bottom: 4px;">Lista de precio</label>
+            <select style="width: 100%; padding: 8px; border: 1px solid var(--border-color); border-radius: 6px; background: var(--input-bg); color: var(--text-dark); outline: none;">
+              <option>General</option>
+            </select>
+          </div>
+          <div style="flex: 1;">
+            <label style="font-size: 11px; color: var(--text-muted); display: block; margin-bottom: 4px;">Numeración</label>
+            <select style="width: 100%; padding: 8px; border: 1px solid var(--border-color); border-radius: 6px; background: var(--input-bg); color: var(--text-dark); outline: none;">
+              <option>Principal</option>
+            </select>
+          </div>
+        </div>
+        
+        <div style="margin-bottom: 10px;">
+          <label style="font-size: 11px; color: var(--text-muted); display: block; margin-bottom: 4px;">Método de pago</label>
+          <select id="metodo-pago-venta" onchange="toggleCreditFields()" style="width: 100%; padding: 8px; border: 1px solid var(--border-color); border-radius: 6px; background: var(--input-bg); color: var(--text-dark); outline: none;">
+            <option value="Efectivo">Efectivo</option>
+            <option value="Transferencia">Transferencia</option>
+            <option value="Plataforma (Crédito)">Plataforma (Crédito)</option>
+          </select>
+        </div>
+
+        <div id="credit-section" class="credit-fields">
+          <div style="display: flex; gap: 10px; margin-bottom: 10px;">
+            <div style="flex: 1;">
+              <label style="font-size: 11px; color: var(--text-muted); display: block; margin-bottom: 4px;" title="Dinero en efectivo que entra a caja hoy">Cuota Inicial Real ($)</label>
+              <input type="text" id="cuota-inicial" placeholder="0" style="width: 100%; padding: 8px; border: 1px solid var(--border-color); border-radius: 6px; background: var(--input-bg); color: var(--text-dark); outline: none;">
+            </div>
+            <div style="flex: 1;">
+              <label style="font-size: 11px; color: var(--text-muted); display: block; margin-bottom: 4px;" title="Lo que la app (Sistecrédito/PayJoy) dice que recibiste">Abono Plataforma ($)</label>
+              <input type="text" id="abono-plataforma" placeholder="0" style="width: 100%; padding: 8px; border: 1px solid var(--border-color); border-radius: 6px; background: var(--input-bg); color: var(--text-dark); outline: none;">
+            </div>
+          </div>
+        </div>
+
+        <div style="display: flex; gap: 5px; align-items: flex-end;">
+          <div style="flex: 1;">
+            <label style="font-size: 11px; color: var(--text-muted); display: block; margin-bottom: 4px;">Cliente</label>
+            <select id="cliente-venta" style="width: 100%; padding: 8px; border: 1px solid var(--border-color); border-radius: 6px; background: var(--input-bg); color: var(--text-dark); outline: none;">
+              <option value="Consumidor final">Consumidor final (222222222222)</option>
+            </select>
+          </div>
+          <button onclick="abrirModalCliente()" style="padding: 8px 12px; background: #e0f2fe; color: #0284c7; border: none; border-radius: 6px; cursor: pointer; height: 34px;"><i class="fas fa-user-plus"></i></button>
+        </div>
+      </div>
+
+      <div class="cart-items" id="lista-carrito">
+        <div class="empty-cart">
+          <i class="fas fa-shopping-basket"></i>
+          <p>Aquí verás los productos que elijas en tu próxima venta</p>
+        </div>
+      </div>
+
+      <div class="cart-bottom-actions">
+        <div class="grupo-botones-cobro">
+          <button id="btn-vender-main" class="btn-vender-principal inactivo" onclick="abrirModalPago()" disabled>
+            <span>Vender</span>
+            <span id="gran-total">$0</span>
+          </button>
+          <a href="historial.html" class="btn-ticket-historial" title="Ver Historial de Ventas Recientes">
+            <i class="fas fa-receipt"></i>
+          </a>
+        </div>
+        <div class="resumen-inferior-carrito">
+          <span id="total-articulos" class="resumen-texto">0 Productos</span>
+          <span onclick="vaciarCarrito()" class="resumen-cancelar">Cancelar</span>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- Modal Editar Artículo en Carrito -->
+  <div class="modal-overlay" id="modal-editar-item" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); justify-content: center; align-items: center; z-index: 3500;">
+    <div class="modal" style="background: var(--bg-panel); padding: 30px; border-radius: 12px; width: 100%; max-width: 500px; box-shadow: 0 20px 40px rgba(0,0,0,0.2);">
+      
+      <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 20px;">
+        <div>
+          <h3 style="color: var(--text-dark); font-size: 18px; margin-bottom: 4px;">Editar artículo en esta venta</h3>
+          <p style="font-size: 11px; color: var(--text-muted);">Los cambios no afectan el inventario.</p>
+        </div>
+        <button onclick="cerrarModalEditarItem()" style="background: none; border: none; font-size: 20px; color: var(--text-muted); cursor: pointer;">&times;</button>
+      </div>
+
+      <div style="display: flex; align-items: center; gap: 15px; margin-bottom: 20px; border-bottom: 1px solid var(--border-color); padding-bottom: 15px;">
+        <div id="edit-item-img" style="width: 50px; height: 50px; border-radius: 6px; background: var(--input-bg); display: flex; align-items: center; justify-content: center; overflow: hidden;"></div>
+        <div style="flex: 1;">
+          <div id="edit-item-cat" style="font-size: 10px; color: var(--text-muted); text-transform: uppercase;">Categoría</div>
+          <div id="edit-item-nombre" style="font-size: 14px; font-weight: bold; color: var(--text-dark);">Nombre del Producto</div>
+        </div>
+        <i class="fas fa-trash-alt" style="color: var(--text-muted); cursor: pointer; padding: 10px;" onclick="eliminarItemTotalmente()" title="Eliminar producto"></i>
+      </div>
+
+      <form id="form-editar-item">
+        <input type="hidden" id="edit-item-id">
+        <div style="display: flex; gap: 15px; margin-bottom: 15px;">
+          <div style="flex: 1;">
+            <label style="font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 5px;">Precio base</label>
+            <input type="text" id="edit-item-precio-base" class="modal-input" required>
+          </div>
+          <div style="flex: 1;">
+            <label style="font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 5px;">Impuestos</label>
+            <select class="modal-input" disabled><option>Sin impuestos</option></select>
+          </div>
+          <div style="flex: 1;">
+            <label style="font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 5px;">Precio final</label>
+            <input type="text" id="edit-item-precio-final" class="modal-input" required>
+          </div>
+        </div>
+
+        <div style="display: flex; gap: 15px; margin-bottom: 15px;">
+          <div style="flex: 1;">
+            <label style="font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 5px;">Cantidad</label>
+            <input type="number" id="edit-item-cantidad" class="modal-input" min="1" required>
+          </div>
+          <div style="flex: 1;">
+            <label style="font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 5px;">Descuento (%)</label>
+            <input type="number" id="edit-item-descuento" class="modal-input" min="0" max="100" value="0">
+          </div>
+        </div>
+
+        <div style="margin-bottom: 20px;">
+          <label style="font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 5px;">Descripción en esta venta</label>
+          <textarea id="edit-item-observacion" class="modal-input" placeholder="Agrega detalles (ej. a crédito, color rojo...)" style="height: 60px; resize: none;"></textarea>
+        </div>
+
+        <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px solid var(--border-color); padding-top: 15px; margin-bottom: 20px;">
+          <span style="font-size: 12px; color: var(--text-muted);">Total</span>
+          <span id="edit-item-total-display" style="font-size: 18px; font-weight: bold; color: var(--text-dark);">$0</span>
+        </div>
+
+        <div style="display: flex; justify-content: space-between; gap: 10px;">
+          <button type="button" onclick="cerrarModalEditarItem()" style="flex: 1; padding: 12px; background: var(--bg-panel); border: 1px solid var(--border-color); color: var(--text-dark); border-radius: 6px; cursor: pointer; font-weight: bold;">Cancelar</button>
+          <button type="submit" style="flex: 1; padding: 12px; background: #14b8a6; color: white; border: none; border-radius: 6px; cursor: pointer; font-weight: bold;">Guardar</button>
+        </div>
+      </form>
     </div>
-  </aside>
+  </div>
+
+  <!-- Modal de Confirmación de Pago -->
+  <div class="modal-overlay" id="modal-pago" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); justify-content: center; align-items: center; z-index: 3000;">
+    <div class="modal" style="background: var(--bg-panel); padding: 30px; border-radius: 12px; width: 100%; max-width: 600px; box-shadow: 0 20px 40px rgba(0,0,0,0.2);">
+      <h3 style="color: var(--text-dark); margin-bottom: 20px; font-size: 18px;">Pagar factura</h3>
+      <div style="text-align: center; margin-bottom: 25px;">
+        <div style="font-size: 12px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 5px;">Total</div>
+        <div id="pago-total-grande" style="font-size: 36px; font-weight: bold; color: var(--text-dark); margin-bottom: 5px;">$0</div>
+        <div style="font-size: 14px; color: var(--text-dark);">
+          Por cobrar: <span id="pago-por-cobrar" style="color: #e53935; font-weight: bold;">$0</span>
+        </div>
+      </div>
+      <div style="display: flex; gap: 20px;">
+        <div style="flex: 1;">
+          <label style="font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 5px;">Valor del pago en efectivo <span style="color: #0ea5e9;">*</span></label>
+          <input type="text" id="pago-efectivo-recibido" placeholder="0" style="width: 100%; padding: 12px; font-size: 16px; border: 1px solid var(--border-color); border-radius: 6px; background: var(--input-bg); color: var(--text-dark); outline: none; margin-bottom: 5px;">
+          <div style="font-size: 12px; color: #10b981; font-weight: bold; margin-bottom: 10px; height: 16px;" id="pago-cambio-texto"></div>
+          
+          <div style="text-align: center; font-size: 11px; color: var(--text-muted); margin-bottom: 8px;">Opciones rápidas</div>
+          <div class="pago-opciones-rapidas" id="contenedor-opciones-rapidas"></div>
+        </div>
+        <div style="flex: 1;">
+          <label style="font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 5px;">Vendedor</label>
+          <select id="pago-vendedor" style="width: 100%; padding: 12px; border: 1px solid var(--border-color); border-radius: 6px; background: var(--input-bg); color: var(--text-dark); outline: none; margin-bottom: 15px; font-weight: bold;"></select>
+
+          <label style="font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 5px;">Observaciones</label>
+          <div style="margin-bottom: 5px;">
+            <button type="button" class="btn-obs-rapida" onclick="insertarObs('PayJoy')">PayJoy</button>
+            <button type="button" class="btn-obs-rapida" onclick="insertarObs('AloCredit')">AloCredit</button>
+            <button type="button" class="btn-obs-rapida" onclick="insertarObs('CrediYa')">CrediYa</button>
+            <button type="button" class="btn-obs-rapida" onclick="insertarObs('Sistecrédito')">Sistecrédito</button>
+          </div>
+          <textarea id="pago-observaciones" placeholder="Ingresa tu observación" style="width: 100%; padding: 10px; height: 80px; border: 1px solid var(--border-color); border-radius: 6px; background: var(--input-bg); color: var(--text-dark); outline: none; resize: none;"></textarea>
+        </div>
+      </div>
+      <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 25px; border-top: 1px solid var(--border-color); padding-top: 20px;">
+        <button onclick="cerrarModalPago()" style="padding: 10px 20px; background: var(--bg-panel); border: 1px solid var(--border-color); color: var(--text-dark); border-radius: 6px; cursor: pointer; font-weight: bold;">Cancelar</button>
+        <button onclick="procesarCobro()" style="padding: 10px 20px; background: #0ea5e9; color: white; border: none; border-radius: 6px; cursor: pointer; font-weight: bold;">Continuar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal para Agregar Cliente Nuevo -->
+  <div class="modal-overlay" id="modal-cliente" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); justify-content: center; align-items: center; z-index: 2000;">
+    <div class="modal" style="background: var(--bg-panel); padding: 30px; border-radius: 12px; width: 100%; max-width: 500px;">
+      <div class="modal-header" style="display: flex; justify-content: space-between; border-bottom: 1px solid var(--border-color); padding-bottom: 10px; margin-bottom: 20px;">
+        <h3 style="color: var(--text-dark); margin: 0;">Nuevo Cliente</h3>
+        <button onclick="cerrarModalCliente()" style="background: none; border: none; font-size: 20px; color: var(--text-muted); cursor: pointer;">&times;</button>
+      </div>
+      <form id="form-cliente">
+        <div style="display: flex; gap: 15px; margin-bottom: 15px;">
+          <div style="flex: 1;">
+            <label style="font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 4px;">Tipo Identificación</label>
+            <select id="cli-tipo-doc" class="modal-input">
+              <option value="CC">Cédula de Ciudadanía</option>
+              <option value="NIT">NIT</option>
+              <option value="CE">Cédula de Extranjería</option>
+            </select>
+          </div>
+          <div style="flex: 2;">
+            <label style="font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 4px;">Identificación *</label>
+            <input type="text" id="cli-doc" required class="modal-input">
+          </div>
+        </div>
+        <div style="display: flex; gap: 15px; margin-bottom: 15px;">
+          <div style="flex: 1;">
+            <label style="font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 4px;">Primer Nombre *</label>
+            <input type="text" id="cli-nombre1" required class="modal-input">
+          </div>
+          <div style="flex: 1;">
+            <label style="font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 4px;">Segundo Nombre</label>
+            <input type="text" id="cli-nombre2" class="modal-input">
+          </div>
+        </div>
+        <div style="display: flex; gap: 15px; margin-bottom: 15px;">
+          <div style="flex: 1;">
+            <label style="font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 4px;">Primer Apellido *</label>
+            <input type="text" id="cli-apellido" required class="modal-input">
+          </div>
+          <div style="flex: 1;">
+            <label style="font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 4px;">Teléfono *</label>
+            <input type="text" id="cli-tel" required class="modal-input">
+          </div>
+        </div>
+        <div style="display: flex; gap: 15px; margin-bottom: 25px;">
+          <div style="flex: 1;">
+            <label style="font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 4px;">Correo</label>
+            <input type="email" id="cli-correo" class="modal-input">
+          </div>
+          <div style="flex: 1;">
+            <label style="font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 4px;">Municipio / Ciudad</label>
+            <input type="text" id="cli-ciudad" class="modal-input">
+          </div>
+        </div>
+        <div style="display: flex; justify-content: flex-end; gap: 10px;">
+          <button type="button" onclick="cerrarModalCliente()" style="padding: 10px 20px; background: #f1f5f9; color: var(--text-dark); border: none; border-radius: 6px; cursor: pointer; font-weight: bold;">Cancelar</button>
+          <button type="submit" id="btn-guardar-cliente" style="padding: 10px 20px; background: var(--red-gradient); color: white; border: none; border-radius: 6px; cursor: pointer; font-weight: bold;">Guardar Cliente</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+<!-- Lógica Global de Interfaz (Temas, Menús, Red y Descarga) -->
+<script>
+  // 1. Modo Oscuro / Claro
+  const savedTheme = localStorage.getItem('theme') || 'light';
+  document.documentElement.setAttribute('data-theme', savedTheme);
+  window.addEventListener('DOMContentLoaded', () => {
+    const icon = document.getElementById('theme-icon');
+    if(icon) icon.className = savedTheme === 'dark' ? 'fas fa-sun' : 'fas fa-moon';
+    updateNetworkStatus(); // Revisar internet al abrir
+  });
+
+  function toggleTheme() {
+    const currentTheme = document.documentElement.getAttribute('data-theme');
+    const newTheme = currentTheme === 'dark' ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', newTheme);
+    localStorage.setItem('theme', newTheme);
+    const icon = document.getElementById('theme-icon');
+    if(icon) icon.className = newTheme === 'dark' ? 'fas fa-sun' : 'fas fa-moon';
+  }
+  window.toggleTheme = toggleTheme;
+
+  // 2. Manejo de Menús Desplegables (Perfil y Sincronización)
+  function toggleDropdown(id) {
+    const elem = document.getElementById(id);
+    if (!elem) return; // Evitar errores si no encuentra el elemento
+    
+    // Cerrar los demás
+    if (id !== 'sync-dropdown') {
+        const syncDrop = document.getElementById('sync-dropdown');
+        if(syncDrop) syncDrop.classList.remove('active');
+    }
+    if (id !== 'profile-dropdown') {
+        const profDrop = document.getElementById('profile-dropdown');
+        if(profDrop) profDrop.classList.remove('active');
+    }
+    
+    elem.classList.toggle('active');
+  }
+  // Hacemos la función disponible globalmente
+  window.toggleDropdown = toggleDropdown;
+
+  // Cerrar al hacer clic afuera
+  document.addEventListener('click', function(event) {
+    if (!event.target.closest('.sync-btn-group')) {
+      const syncDrop = document.getElementById('sync-dropdown');
+      if (syncDrop) syncDrop.classList.remove('active');
+    }
+    if (!event.target.closest('.profile-btn')) {
+      const profDrop = document.getElementById('profile-dropdown');
+      if (profDrop) profDrop.classList.remove('active');
+    }
+  });
+
+  // 3. Botón de Descargar POS para Windows
+  function descargarApp() {
+    const profDrop = document.getElementById('profile-dropdown');
+    if(profDrop) profDrop.classList.remove('active');
+    alert('¡Estamos preparando el instalador!\\nPronto podrás instalar Premium POS como una aplicación de escritorio nativa para Windows.');
+  }
+  window.descargarApp = descargarApp;
+
+  // 4. Detector de Red en Vivo
+  function updateNetworkStatus() {
+    const badge = document.getElementById('red-status');
+    if (!badge) return;
+    
+    if (navigator.onLine) {
+      badge.innerHTML = '<i class="fas fa-wifi"></i> Disponible';
+      badge.style.background = '#e0f2fe';
+      badge.style.color = '#0284c7';
+    } else {
+      badge.innerHTML = '<i class="fas fa-cloud-showers-heavy"></i> Sin conexión';
+      badge.style.background = '#fee2e2';
+      badge.style.color = '#dc2626';
+    }
+  }
+  window.updateNetworkStatus = updateNetworkStatus;
+  window.addEventListener('online', updateNetworkStatus);
+  window.addEventListener('offline', updateNetworkStatus);
+</script>
 
   <script type="module" src="app.js"></script>
 </body>
