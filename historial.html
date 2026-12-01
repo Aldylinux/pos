@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Historial - Premium POS</title>
+  <link rel="manifest" href="manifest.json">
   <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
   <style>
@@ -28,10 +29,10 @@
     <div class="header-brand" id="global-nombre-negocio">Cargando...</div>
     <div class="header-actions">
       <!-- Botón de Sincronización -->
-      <div class="sync-btn-group" onclick="toggleDropdown('sync-dropdown')">
+      <div class="sync-btn-group" onclick="event.stopPropagation(); window.toggleDropdown('sync-dropdown')">
         <span class="sync-badge" id="red-status"><i class="fas fa-wifi"></i> Disponible</span>
         <i class="fas fa-sync-alt sync-icon"></i>
-        <div class="sync-dropdown" id="sync-dropdown">
+        <div class="sync-dropdown" id="sync-dropdown" onclick="event.stopPropagation()">
           <h4>Sincronización al día</h4>
           <p>Todo está disponible para que registres tus ventas</p>
           <div class="sync-item"><i class="fas fa-check-circle"></i> Ventas</div>
@@ -41,9 +42,9 @@
       </div>
       
       <!-- Botón de Perfil -->
-      <div class="profile-btn" onclick="toggleDropdown('profile-dropdown')">
+      <div class="profile-btn" onclick="event.stopPropagation(); window.toggleDropdown('profile-dropdown')">
         <img src="logo.png" onerror="this.outerHTML='<i class=\\'fas fa-store\\' style=\\'color:var(--text-muted);font-size:16px;\\'></i>'">
-        <div class="profile-dropdown" id="profile-dropdown">
+        <div class="profile-dropdown" id="profile-dropdown" onclick="event.stopPropagation()">
           <div class="profile-header-info">
             <div class="profile-name" id="global-nombre-usuario">Usuario...</div>
             <div class="profile-email">
@@ -112,7 +113,7 @@
 
   </div>
 
-<!-- Lógica Global de Interfaz (Temas, Menús, Red y Descarga) -->
+<!-- SCRIPT GLOBAL UNIFICADO CON INSTALADOR PWA -->
 <script>
   // 1. Modo Oscuro / Claro
   const savedTheme = localStorage.getItem('theme') || 'light';
@@ -120,40 +121,32 @@
   window.addEventListener('DOMContentLoaded', () => {
     const icon = document.getElementById('theme-icon');
     if(icon) icon.className = savedTheme === 'dark' ? 'fas fa-sun' : 'fas fa-moon';
-    updateNetworkStatus(); // Revisar internet al abrir
   });
 
-  function toggleTheme() {
+  window.toggleTheme = function() {
     const currentTheme = document.documentElement.getAttribute('data-theme');
     const newTheme = currentTheme === 'dark' ? 'light' : 'dark';
     document.documentElement.setAttribute('data-theme', newTheme);
     localStorage.setItem('theme', newTheme);
     const icon = document.getElementById('theme-icon');
     if(icon) icon.className = newTheme === 'dark' ? 'fas fa-sun' : 'fas fa-moon';
-  }
-  window.toggleTheme = toggleTheme;
+  };
 
-  // 2. Manejo de Menús Desplegables (Perfil y Sincronización)
-  function toggleDropdown(id) {
+  // 2. Manejo de Menús
+  window.toggleDropdown = function(id) {
     const elem = document.getElementById(id);
-    if (!elem) return; // Evitar errores si no encuentra el elemento
+    const syncDrop = document.getElementById('sync-dropdown');
+    const profDrop = document.getElementById('profile-dropdown');
     
-    // Cerrar los demás
-    if (id !== 'sync-dropdown') {
-        const syncDrop = document.getElementById('sync-dropdown');
-        if(syncDrop) syncDrop.classList.remove('active');
+    if (id === 'sync-dropdown') {
+      if (profDrop) profDrop.classList.remove('active');
+      if (elem) elem.classList.toggle('active');
+    } else if (id === 'profile-dropdown') {
+      if (syncDrop) syncDrop.classList.remove('active');
+      if (elem) elem.classList.toggle('active');
     }
-    if (id !== 'profile-dropdown') {
-        const profDrop = document.getElementById('profile-dropdown');
-        if(profDrop) profDrop.classList.remove('active');
-    }
-    
-    elem.classList.toggle('active');
-  }
-  // Hacemos la función disponible globalmente
-  window.toggleDropdown = toggleDropdown;
+  };
 
-  // Cerrar al hacer clic afuera
   document.addEventListener('click', function(event) {
     if (!event.target.closest('.sync-btn-group')) {
       const syncDrop = document.getElementById('sync-dropdown');
@@ -165,20 +158,11 @@
     }
   });
 
-  // 3. Botón de Descargar POS para Windows
-  function descargarApp() {
-    const profDrop = document.getElementById('profile-dropdown');
-    if(profDrop) profDrop.classList.remove('active');
-    alert('¡Estamos preparando el instalador!\\nPronto podrás instalar Premium POS como una aplicación de escritorio nativa para Windows.');
-  }
-  window.descargarApp = descargarApp;
-
-  // 4. Detector de Red en Vivo
-  function updateNetworkStatus() {
+  // 3. Detector de Red en Vivo
+  window.setNetworkBadge = function(isOnline) {
     const badge = document.getElementById('red-status');
     if (!badge) return;
-    
-    if (navigator.onLine) {
+    if (isOnline) {
       badge.innerHTML = '<i class="fas fa-wifi"></i> Disponible';
       badge.style.background = '#e0f2fe';
       badge.style.color = '#0284c7';
@@ -187,10 +171,41 @@
       badge.style.background = '#fee2e2';
       badge.style.color = '#dc2626';
     }
+  };
+
+  // 4. MOTOR PWA: INSTALACIÓN EN WINDOWS / ANDROID
+  let deferredPrompt;
+
+  // Captura el evento de instalación que dispara Windows/Chrome
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    deferredPrompt = e; // Lo guardamos para usarlo al hacer clic en el botón
+  });
+
+  window.descargarApp = async function() {
+    const profDrop = document.getElementById('profile-dropdown');
+    if(profDrop) profDrop.classList.remove('active');
+
+    if (deferredPrompt) {
+      deferredPrompt.prompt();
+      const { outcome } = await deferredPrompt.userChoice;
+      if (outcome === 'accepted') {
+        console.log('App instalada con éxito');
+      }
+      deferredPrompt = null;
+    } else {
+      alert('La aplicación ya está instalada o tu navegador no soporta la instalación directa.\\nSi usas Chrome o Edge, busca el ícono de instalar (🖥️) en la barra de direcciones arriba a la derecha.');
+    }
+  };
+
+  // 5. Registrar el Service Worker
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js')
+        .then(reg => console.log('Service Worker registrado correctamente.', reg))
+        .catch(err => console.log('Fallo al registrar Service Worker:', err));
+    });
   }
-  window.updateNetworkStatus = updateNetworkStatus;
-  window.addEventListener('online', updateNetworkStatus);
-  window.addEventListener('offline', updateNetworkStatus);
 </script>
 
   <script type="module" src="app_historial.js"></script>

@@ -15,35 +15,58 @@ const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getDatabase(app);
 
+// ======================== DETECTOR DE RED REAL (FIREBASE) ========================
+const connectedRef = ref(db, ".info/connected");
+onValue(connectedRef, (snap) => {
+  if (typeof window.setNetworkBadge === 'function') {
+    window.setNetworkBadge(snap.val() === true);
+  }
+});
+
 let currentUID = null;
 let initialLoad = true;
-let historialVentas = []; // Array que guardará las ventas descargadas de Firebase
+let historialVentas = []; 
 
-// Configurar fecha del input (Filtro) por defecto al día de hoy
 const inputFecha = document.getElementById('filtro-fecha');
-inputFecha.value = new Date().toISOString().split('T')[0];
+if (inputFecha) inputFecha.value = new Date().toISOString().split('T')[0];
 
 setPersistence(auth, browserLocalPersistence).then(() => {
   onAuthStateChanged(auth, (user) => {
     if (user) {
       currentUID = user.uid;
       initialLoad = false;
+      
+      const correoUsuarioSpan = document.getElementById('global-correo-usuario');
+      if(correoUsuarioSpan) correoUsuarioSpan.textContent = user.email;
+
       cargarHistorial();
     } else {
-      if (!initialLoad) {
-          window.location.replace('index.html');
-      } else {
-        setTimeout(() => {
-            if(!auth.currentUser) window.location.replace('index.html');
-        }, 1000);
+      if (!initialLoad) window.location.replace('index.html');
+      else setTimeout(() => { if(!auth.currentUser) window.location.replace('index.html'); }, 1000);
+    }
+  });
+}).catch(console.error);
+
+function cargarHistorial() {
+  // Cargar Perfil para los nombres de arriba
+  const perfilRef = ref(db, `negocios/${currentUID}/perfil`);
+  onValue(perfilRef, (snapshot) => {
+    if (snapshot.exists()) {
+      const datos = snapshot.val();
+      const nombreGlobalSpan = document.getElementById('global-nombre-negocio');
+      if (nombreGlobalSpan) nombreGlobalSpan.textContent = datos.nombre_comercial;
+      
+      const nombreUsuarioSpan = document.getElementById('global-nombre-usuario');
+      if (nombreUsuarioSpan) {
+        if(datos.nombre_comercial.includes("TecnoAldy")) nombreUsuarioSpan.textContent = "Aldibier Rivera";
+        else if(datos.nombre_comercial.includes("Cell Shopping")) nombreUsuarioSpan.textContent = "Giovanny Ortegon";
+        else nombreUsuarioSpan.textContent = datos.propietario;
       }
     }
   });
-}).catch((error) => console.error("Error persistencia:", error));
 
-function cargarHistorial() {
+  // Cargar Ventas
   const historialRef = ref(db, `negocios/${currentUID}/historial`);
-  
   onValue(historialRef, (snapshot) => {
     historialVentas = [];
     if (snapshot.exists()) {
@@ -51,7 +74,6 @@ function cargarHistorial() {
       for (const key in data) {
         historialVentas.push({ id: key, ...data[key] });
       }
-      // Ordenamos para que las ventas más recientes aparezcan arriba
       historialVentas.sort((a, b) => new Date(b.fecha_hora) - new Date(a.fecha_hora));
     }
     renderizarTablaYCuadre();
@@ -59,14 +81,15 @@ function cargarHistorial() {
 }
 
 function renderizarTablaYCuadre() {
-  const fechaSeleccionada = document.getElementById('filtro-fecha').value;
+  const fechaSeleccionada = document.getElementById('filtro-fecha') ? document.getElementById('filtro-fecha').value : new Date().toISOString().split('T')[0];
   const tabla = document.getElementById('tabla-historial');
+  if(!tabla) return;
+  
   tabla.innerHTML = '';
   
   let totalCaja = 0;
   let contadorComprobantes = 0;
 
-  // Filtramos las ventas para que solo muestre las del día seleccionado en el calendario
   const ventasFiltradas = historialVentas.filter(venta => venta.fecha_filtro === fechaSeleccionada);
 
   if (ventasFiltradas.length === 0) {
@@ -91,15 +114,15 @@ function renderizarTablaYCuadre() {
     });
   }
 
-  // Actualizamos los números grandes del cuadre de caja
-  document.getElementById('total-caja-hoy').textContent = formatearMoneda(totalCaja);
-  document.getElementById('total-comprobantes-hoy').textContent = contadorComprobantes;
+  const totalElem = document.getElementById('total-caja-hoy');
+  if (totalElem) totalElem.textContent = formatearMoneda(totalCaja);
+  
+  const compElem = document.getElementById('total-comprobantes-hoy');
+  if (compElem) compElem.textContent = contadorComprobantes;
 }
 
-// Escuchar cambios en el calendario para recalcular
-inputFecha.addEventListener('change', renderizarTablaYCuadre);
+if (inputFecha) inputFecha.addEventListener('change', renderizarTablaYCuadre);
 
-// Función global para reimprimir un comprobante antiguo
 window.reimprimirVenta = function(idVenta) {
   const venta = historialVentas.find(v => v.id === idVenta);
   if (venta && venta.html_tiquete) {

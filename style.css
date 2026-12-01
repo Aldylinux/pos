@@ -27,12 +27,12 @@
 
 body { background-color: var(--bg-app); color: var(--text-dark); height: 100vh; overflow: hidden; display: flex; transition: background-color 0.3s, color 0.3s; flex-direction: column; }
 
-/* NUEVO: Barra Superior Global (Estilo Alegra) */
+/* Barra Superior Global */
 .global-header { width: 100%; height: 50px; background: var(--header-bg); border-bottom: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center; padding: 0 25px; box-shadow: 0 2px 4px rgba(0,0,0,0.02); z-index: 1000; position: relative; }
 .header-brand { font-size: 20px; font-weight: bold; color: var(--text-dark); letter-spacing: 0.5px; text-transform: capitalize; }
 .header-actions { display: flex; align-items: center; gap: 15px; }
 
-/* Botones de Cabecera (Sincronización y Perfil) */
+/* Botones de Sincronización */
 .sync-btn-group { display: flex; align-items: center; gap: 10px; cursor: pointer; position: relative; }
 .sync-badge { background: #e0f2fe; color: #0284c7; padding: 4px 10px; border-radius: 12px; font-size: 11px; font-weight: bold; display: flex; align-items: center; gap: 5px; }
 .sync-badge i { font-size: 10px; }
@@ -47,10 +47,11 @@ body { background-color: var(--bg-app); color: var(--text-dark); height: 100vh; 
 .sync-item { display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--text-dark); margin-bottom: 10px; }
 .sync-item i { color: #10b981; font-size: 14px; }
 
-/* Menú de Perfil */
-.profile-btn { width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--border-color); cursor: pointer; display: flex; align-items: center; justify-content: center; overflow: hidden; background: var(--input-bg); position: relative; }
-.profile-btn img { width: 100%; height: 100%; object-fit: cover; }
-.profile-dropdown { display: none; position: absolute; top: 45px; right: 25px; background: var(--bg-panel); border: 1px solid var(--border-color); border-radius: 8px; width: 280px; box-shadow: 0 10px 25px rgba(0,0,0,0.1); padding: 15px 0; z-index: 1001; }
+/* Menú de Perfil (CORREGIDO: Se eliminó overflow: hidden para que el menú pueda salir) */
+.profile-btn { width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--border-color); cursor: pointer; display: flex; align-items: center; justify-content: center; background: var(--input-bg); position: relative; }
+.profile-btn img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
+
+.profile-dropdown { display: none; position: absolute; top: 45px; right: 0px; background: var(--bg-panel); border: 1px solid var(--border-color); border-radius: 8px; width: 280px; box-shadow: 0 10px 25px rgba(0,0,0,0.1); padding: 15px 0; z-index: 9999; }
 .profile-dropdown.active { display: block; }
 .profile-header-info { padding: 0 15px 15px 15px; border-bottom: 1px solid var(--border-color); margin-bottom: 10px; }
 .profile-name { font-size: 14px; font-weight: bold; color: var(--text-dark); text-transform: capitalize; margin-bottom: 2px; }
@@ -59,22 +60,24 @@ body { background-color: var(--bg-app); color: var(--text-dark); height: 100vh; 
 .profile-action-btn:hover { background: var(--input-bg); }
 .profile-action-btn i { color: var(--text-muted); }
 
-/* Distribución del contenido principal */
+/* Distribución principal */
 .app-container { display: flex; flex: 1; overflow: hidden; }
 
 /* Barra lateral */
-.sidebar { width: 80px; background: var(--bg-panel); border-right: 1px solid var(--border-color); display: flex; flex-direction: column; align-items: center; padding-top: 20px; gap: 30px; position: relative; transition: background-color 0.3s; }
+.sidebar { width: 80px; background: var(--bg-panel); border-right: 1px solid var(--border-color); display: flex; flex-direction: column; align-items: center; padding-top: 20px; gap: 30px; position: relative; transition: background-color 0.3s; z-index: 10; }
 .logo-pos i { font-size: 32px; color: #b71c1c; margin-bottom: 20px; }
 .sidebar i { font-size: 22px; color: var(--text-muted); cursor: pointer; transition: 0.3s; width: 50px; height: 50px; display: flex; align-items: center; justify-content: center; border-radius: 12px; }
 .sidebar i:hover, .sidebar .active { color: white; background: var(--red-gradient); box-shadow: 0 4px 10px rgba(229, 57, 53, 0.3); }
 
-/* Switch Modo Oscuro Integrado en la barra */
+/* Switch Modo Oscuro */
 .theme-switch { width: 50px; height: 50px; display: flex; align-items: center; justify-content: center; cursor: pointer; color: var(--text-muted); border-radius: 12px; transition: 0.3s; margin-top: auto; margin-bottom: 5px; }
 .theme-switch:hover { color: white; background: var(--text-muted); box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
 
-/* Contenedor principal */
+/* Contenedor central */
 .main-content { flex: 1; display: flex; flex-direction: column; padding: 25px; overflow-y: auto; }
 .top-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 25px; gap: 20px; }
+.header-titles h2 { font-size: 24px; color: var(--text-dark); }
+.header-titles p { font-size: 13px; color: var(--text-muted); font-weight: 600; }
 
 /* Buscador */
 .search-box { flex: 1; max-width: 400px; position: relative; }
@@ -129,11 +132,9 @@ select.cat-btn option { background: var(--bg-panel); color: var(--text-dark); fo
 /* SECCIÓN INFERIOR DE COBRO */
 .cart-bottom-actions { margin-top: 15px; }
 .grupo-botones-cobro { display: flex; gap: 10px; margin-bottom: 10px; }
-
 .btn-vender-principal { flex: 1; background: #00b49f; color: white; display: flex; justify-content: space-between; align-items: center; padding: 15px 20px; border-radius: 8px; border: none; cursor: pointer; font-weight: normal; font-size: 16px; transition: 0.2s; }
 .btn-vender-principal:hover { background: #009987; }
 .btn-vender-principal.inactivo { background: #00b49f; opacity: 0.7; cursor: not-allowed; }
-
 .btn-ticket-historial { width: 52px; background: #1e293b; color: white; display: flex; justify-content: center; align-items: center; border-radius: 8px; border: none; cursor: pointer; font-size: 20px; transition: 0.2s; text-decoration: none; position: relative; }
 .btn-ticket-historial:hover { background: #0f172a; }
 
@@ -152,6 +153,5 @@ select.cat-btn option { background: var(--bg-panel); color: var(--text-dark); fo
 .btn-opcion-rapida:hover { border-color: #0ea5e9; color: #0ea5e9; }
 .btn-obs-rapida { background: var(--input-bg); border: 1px solid var(--border-color); padding: 4px 8px; border-radius: 15px; color: var(--text-muted); font-size: 11px; cursor: pointer; margin-right: 5px; transition: 0.2s; }
 .btn-obs-rapida:hover { background: #e0f2fe; color: #0284c7; border-color: #bae6fd; }
-
 .modal-input { width: 100%; padding: 10px; border: 1px solid var(--border-color); border-radius: 6px; background: var(--input-bg); color: var(--text-dark); outline: none; font-size: 14px; }
 .modal-input:focus { border-color: #0ea5e9; }

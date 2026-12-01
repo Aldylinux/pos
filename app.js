@@ -23,18 +23,29 @@ let currentUID = null;
 let initialLoad = true;
 let totalGlobalVenta = 0;
 
-// ======================== SESIÓN Y CARGA ========================
+// ======================== DETECTOR DE RED Y SINCRONIZADOR ========================
+const connectedRef = ref(db, ".info/connected");
+onValue(connectedRef, (snap) => {
+  const isOnline = snap.val() === true;
+  if (typeof window.setNetworkBadge === 'function') {
+    window.setNetworkBadge(isOnline);
+  }
+  // Si regresa el internet, sincroniza las ventas pendientes en segundo plano
+  if (isOnline) sincronizarVentasOffline();
+});
+
+// ======================== SESIÓN Y CARGA (OFFLINE FIRST) ========================
 setPersistence(auth, browserLocalPersistence).then(() => {
   onAuthStateChanged(auth, (user) => {
     if (user) {
       currentUID = user.uid;
       initialLoad = false;
       
-      // Mostrar el correo de la cuenta logueada en la barra superior
       const correoUsuarioSpan = document.getElementById('global-correo-usuario');
       if(correoUsuarioSpan) correoUsuarioSpan.textContent = user.email;
 
-      cargarPerfilYProductos();
+      cargarDesdeCacheLocal(); // 1. Carga instantánea sin internet
+      cargarPerfilYProductos(); // 2. Actualización en vivo (si hay red)
       cargarClientes();
     } else {
       if (!initialLoad) window.location.replace('index.html');
@@ -43,6 +54,29 @@ setPersistence(auth, browserLocalPersistence).then(() => {
   });
 }).catch(console.error);
 
+// 1. Mostrar todo de inmediato usando el almacenamiento del PC
+function cargarDesdeCacheLocal() {
+  const cachePerfil = localStorage.getItem('pos_perfil');
+  if(cachePerfil) {
+    comercioActivo = JSON.parse(cachePerfil);
+    if(document.getElementById('global-nombre-negocio')) document.getElementById('global-nombre-negocio').textContent = comercioActivo.nombre;
+    cargarVendedoresLocales();
+  }
+
+  const cacheInventario = localStorage.getItem('pos_inventario');
+  if(cacheInventario) {
+    productosReales = JSON.parse(cacheInventario);
+    renderizarProductos();
+  }
+  
+  const cacheClientes = localStorage.getItem('pos_clientes');
+  if(cacheClientes) {
+    clientesReales = JSON.parse(cacheClientes);
+    renderizarOpcionesClientes();
+  }
+}
+
+// 2. Descargar de Firebase y guardar en Caché
 function cargarPerfilYProductos() {
   const negocioRef = ref(db, `negocios/${currentUID}`);
   get(negocioRef).then((snapshot) => {
@@ -58,11 +92,10 @@ function cargarPerfilYProductos() {
         prefijo: data.configuracion_legal.prefijo_documento
       };
       
-      // Inyectar el nombre del comercio en la Barra Superior
+      localStorage.setItem('pos_perfil', JSON.stringify(comercioActivo));
       const nombreGlobalSpan = document.getElementById('global-nombre-negocio');
       if (nombreGlobalSpan) nombreGlobalSpan.textContent = comercioActivo.nombre;
-
-      cargarVendedores();
+      cargarVendedoresLocales();
     }
   });
 
@@ -74,25 +107,26 @@ function cargarPerfilYProductos() {
       for (const key in productos) {
         productosReales.push({ id: key, ...productos[key] });
       }
+      localStorage.setItem('pos_inventario', JSON.stringify(productosReales));
     }
     renderizarProductos();
   });
 }
 
-function cargarVendedores() {
+function cargarVendedoresLocales() {
   const selectVendedor = document.getElementById('pago-vendedor');
   if (!selectVendedor) return; 
   
   selectVendedor.innerHTML = '';
   let vendedores = [];
   
-  if (comercioActivo.nombre.includes("TecnoAldy")) {
+  if (comercioActivo.nombre && comercioActivo.nombre.includes("TecnoAldy")) {
     vendedores = ["ALDIBIER RIVERA", "DUBERNEY CARDONA", "ESTRELLA RIVERA"];
     document.getElementById('global-nombre-usuario').textContent = "Aldibier Rivera";
-  } else if (comercioActivo.nombre.includes("Cell Shopping")) {
+  } else if (comercioActivo.nombre && comercioActivo.nombre.includes("Cell Shopping")) {
     vendedores = ["GIOVANNY ORTEGON", "LADIANNYS VILLEGAS"];
     document.getElementById('global-nombre-usuario').textContent = "Giovanny Ortegon";
-  } else {
+  } else if(comercioActivo.propietario) {
     vendedores = [comercioActivo.propietario.toUpperCase()];
     document.getElementById('global-nombre-usuario').textContent = comercioActivo.propietario;
   }
@@ -159,6 +193,7 @@ function renderizarProductos() {
 
 async function toggleFavorito(event, id, estadoActual) {
   event.stopPropagation(); 
+  if(!navigator.onLine) return alert("Conéctate a internet para cambiar favoritos.");
   try {
     const updates = {};
     updates[`negocios/${currentUID}/inventario/${id}/favorito`] = !estadoActual;
@@ -172,22 +207,27 @@ function cargarClientes() {
   const clientesRef = ref(db, `negocios/${currentUID}/clientes`);
   onValue(clientesRef, (snapshot) => {
     clientesReales = [];
-    const selectCliente = document.getElementById('cliente-venta');
-    selectCliente.innerHTML = `<option value="Consumidor final">Consumidor final (222222222222)</option>`;
-    
     if (snapshot.exists()) {
       const data = snapshot.val();
       for (const key in data) {
-        const cli = data[key];
-        clientesReales.push({ id: key, ...cli });
+        clientesReales.push({ id: key, ...data[key] });
+      }
+      localStorage.setItem('pos_clientes', JSON.stringify(clientesReales));
+    }
+    renderizarOpcionesClientes();
+  });
+}
+
+function renderizarOpcionesClientes() {
+    const selectCliente = document.getElementById('cliente-venta');
+    selectCliente.innerHTML = `<option value="Consumidor final">Consumidor final (222222222222)</option>`;
+    clientesReales.forEach(cli => {
         const nombreCompleto = `${cli.nombre1} ${cli.apellido}`.trim();
         const option = document.createElement('option');
         option.value = `${nombreCompleto} (${cli.documento})`;
         option.textContent = `${nombreCompleto} - ${cli.documento}`;
         selectCliente.appendChild(option);
-      }
-    }
-  });
+    });
 }
 
 function abrirModalCliente() {
@@ -200,6 +240,8 @@ window.cerrarModalCliente = cerrarModalCliente;
 
 document.getElementById('form-cliente').addEventListener('submit', async (e) => {
   e.preventDefault();
+  if(!navigator.onLine) return alert("Debes tener internet para guardar un nuevo cliente en la base de datos.");
+  
   const btn = document.getElementById('btn-guardar-cliente');
   btn.textContent = "Guardando..."; btn.disabled = true;
   try {
@@ -273,20 +315,16 @@ function actualizarCarritoHTML() {
 
   if (carrito.length === 0) {
     lista.innerHTML = `<div class="empty-cart"><i class="fas fa-shopping-basket"></i><p>Aquí verás los productos que elijas en tu próxima venta</p></div>`;
-    
-    // Si no hay productos, mostramos el botón como apagado y $0
     if (btnVenderMain) {
       btnVenderMain.innerHTML = `<span>Vender</span><span id="gran-total">$0</span>`;
       btnVenderMain.classList.add('inactivo');
       btnVenderMain.disabled = true;
     }
     if (spanTotalArticulos) spanTotalArticulos.textContent = "0 Productos";
-    
     totalGlobalVenta = 0;
     return;
   }
 
-  // Activar botón verde
   if (btnVenderMain) {
     btnVenderMain.classList.remove('inactivo');
     btnVenderMain.disabled = false;
@@ -321,18 +359,14 @@ function actualizarCarritoHTML() {
     lista.appendChild(div);
   });
   
-  // Actualizar el texto del botón principal de vender
-  if (btnVenderMain) {
-    btnVenderMain.innerHTML = `<span>Vender</span><span id="gran-total">${formatearMoneda(totalGlobalVenta)}</span>`;
-  }
+  if (btnVenderMain) btnVenderMain.innerHTML = `<span>Vender</span><span id="gran-total">${formatearMoneda(totalGlobalVenta)}</span>`;
   if (spanTotalArticulos) spanTotalArticulos.textContent = `${articulos} Producto(s)`;
 }
 
-// ======================== MODAL EDITAR ARTÍCULO ========================
+// ======================== MODALES ========================
 function abrirModalEditarItem(id) {
   const item = carrito.find(i => i.id === id);
   if (!item) return;
-  
   document.getElementById('edit-item-id').value = item.id;
   document.getElementById('edit-item-cat').textContent = item.categoria;
   document.getElementById('edit-item-nombre').textContent = item.nombre;
@@ -345,22 +379,15 @@ function abrirModalEditarItem(id) {
   document.getElementById('edit-item-cantidad').value = item.cantidad;
   document.getElementById('edit-item-descuento').value = item.descuento;
   document.getElementById('edit-item-observacion').value = item.observacion;
-  
-  calcularTotalEdicion();
-  document.getElementById('modal-editar-item').style.display = 'flex';
+  calcularTotalEdicion(); document.getElementById('modal-editar-item').style.display = 'flex';
 }
 window.abrirModalEditarItem = abrirModalEditarItem;
-
-function cerrarModalEditarItem() {
-  document.getElementById('modal-editar-item').style.display = 'none';
-}
+function cerrarModalEditarItem() { document.getElementById('modal-editar-item').style.display = 'none'; }
 window.cerrarModalEditarItem = cerrarModalEditarItem;
 
 function eliminarItemTotalmente() {
-  const id = document.getElementById('edit-item-id').value;
-  carrito = carrito.filter(i => i.id !== id);
-  cerrarModalEditarItem();
-  actualizarCarritoHTML();
+  carrito = carrito.filter(i => i.id !== document.getElementById('edit-item-id').value);
+  cerrarModalEditarItem(); actualizarCarritoHTML();
 }
 window.eliminarItemTotalmente = eliminarItemTotalmente;
 
@@ -371,31 +398,19 @@ function calcularTotalEdicion(desdeFinal = false) {
   let cantidad = Number(document.getElementById('edit-item-cantidad').value) || 1;
 
   if (desdeFinal) {
-    if (base > 0) descuento = Math.round(((base - final) / base) * 100);
-    else descuento = 0;
+    if (base > 0) descuento = Math.round(((base - final) / base) * 100); else descuento = 0;
     document.getElementById('edit-item-descuento').value = descuento;
   } else {
     final = Math.round(base - (base * (descuento / 100)));
     document.getElementById('edit-item-precio-final').value = new Intl.NumberFormat('es-CO').format(final);
   }
-
-  const totalItem = final * cantidad;
-  document.getElementById('edit-item-total-display').textContent = formatearMoneda(totalItem);
+  document.getElementById('edit-item-total-display').textContent = formatearMoneda(final * cantidad);
 }
 
-document.getElementById('edit-item-precio-base').addEventListener('input', function(e) {
-  let val = this.value.replace(/\D/g, '');
-  if (val !== '') this.value = new Intl.NumberFormat('es-CO').format(val);
-  calcularTotalEdicion(false);
-});
+document.getElementById('edit-item-precio-base').addEventListener('input', function() { let val = this.value.replace(/\D/g, ''); if(val) this.value = new Intl.NumberFormat('es-CO').format(val); calcularTotalEdicion(false); });
 document.getElementById('edit-item-descuento').addEventListener('input', () => calcularTotalEdicion(false));
 document.getElementById('edit-item-cantidad').addEventListener('input', () => calcularTotalEdicion(false));
-
-document.getElementById('edit-item-precio-final').addEventListener('input', function(e) {
-  let val = this.value.replace(/\D/g, '');
-  if (val !== '') this.value = new Intl.NumberFormat('es-CO').format(val);
-  calcularTotalEdicion(true); 
-});
+document.getElementById('edit-item-precio-final').addEventListener('input', function() { let val = this.value.replace(/\D/g, ''); if(val) this.value = new Intl.NumberFormat('es-CO').format(val); calcularTotalEdicion(true); });
 
 document.getElementById('form-editar-item').addEventListener('submit', function(e) {
   e.preventDefault();
@@ -404,10 +419,7 @@ document.getElementById('form-editar-item').addEventListener('submit', function(
   if (index !== -1) {
     const productoBase = productosReales.find(p => p.id === id);
     const nuevaCant = Number(document.getElementById('edit-item-cantidad').value) || 1;
-    
-    if (nuevaCant > productoBase.stock) {
-      alert(`Stock máximo alcanzado.`); return;
-    }
+    if (nuevaCant > productoBase.stock) return alert(`Stock máximo alcanzado.`);
     
     carrito[index].precioBase = Number(document.getElementById('edit-item-precio-base').value.replace(/\D/g, '')) || 0;
     carrito[index].precioFinal = Number(document.getElementById('edit-item-precio-final').value.replace(/\D/g, '')) || 0;
@@ -415,38 +427,23 @@ document.getElementById('form-editar-item').addEventListener('submit', function(
     carrito[index].cantidad = nuevaCant;
     carrito[index].observacion = document.getElementById('edit-item-observacion').value;
     
-    cerrarModalEditarItem();
-    actualizarCarritoHTML();
+    cerrarModalEditarItem(); actualizarCarritoHTML();
   }
 });
 
-
-// ======================== MODAL DE CONFIRMACIÓN PAGO ========================
-function insertarObs(texto) {
-  const textarea = document.getElementById('pago-observaciones');
-  textarea.value = texto;
-}
+function insertarObs(texto) { document.getElementById('pago-observaciones').value = texto; }
 window.insertarObs = insertarObs;
 
 function toggleCreditFields() {
   const metodoSelect = document.getElementById('metodo-pago-venta');
   const creditSection = document.getElementById('credit-section');
   if (metodoSelect.value === 'Plataforma (Crédito)') creditSection.classList.add('active');
-  else {
-    creditSection.classList.remove('active');
-    document.getElementById('cuota-inicial').value = '';
-    document.getElementById('abono-plataforma').value = '';
-  }
+  else { creditSection.classList.remove('active'); document.getElementById('cuota-inicial').value = ''; document.getElementById('abono-plataforma').value = ''; }
 }
 window.toggleCreditFields = toggleCreditFields;
 
 const camposCredito = ['cuota-inicial', 'abono-plataforma'];
-camposCredito.forEach(id => {
-  document.getElementById(id).addEventListener('input', function(e) {
-    let valor = this.value.replace(/\D/g, '');
-    if (valor !== '') this.value = new Intl.NumberFormat('es-CO').format(valor);
-  });
-});
+camposCredito.forEach(id => { document.getElementById(id).addEventListener('input', function() { let val = this.value.replace(/\D/g, ''); if(val) this.value = new Intl.NumberFormat('es-CO').format(val); }); });
 
 function abrirModalPago() {
   if (carrito.length === 0) return;
@@ -458,18 +455,12 @@ function abrirModalPago() {
   
   const contenedorOpciones = document.getElementById('contenedor-opciones-rapidas');
   contenedorOpciones.innerHTML = '';
-  
   const opciones = [ totalGlobalVenta, Math.ceil(totalGlobalVenta / 10000) * 10000, Math.ceil(totalGlobalVenta / 50000) * 50000 ];
   const opcionesUnicas = [...new Set(opciones)].sort((a,b) => a-b);
   
   opcionesUnicas.forEach(val => {
-    const btn = document.createElement('button');
-    btn.className = 'btn-opcion-rapida';
-    btn.textContent = formatearMoneda(val);
-    btn.onclick = () => {
-      document.getElementById('pago-efectivo-recibido').value = new Intl.NumberFormat('es-CO').format(val);
-      calcularCambio();
-    };
+    const btn = document.createElement('button'); btn.className = 'btn-opcion-rapida'; btn.textContent = formatearMoneda(val);
+    btn.onclick = () => { document.getElementById('pago-efectivo-recibido').value = new Intl.NumberFormat('es-CO').format(val); calcularCambio(); };
     contenedorOpciones.appendChild(btn);
   });
   document.getElementById('modal-pago').style.display = 'flex';
@@ -482,27 +473,15 @@ function calcularCambio() {
   const recibidoStr = document.getElementById('pago-efectivo-recibido').value.replace(/\D/g, '');
   const recibido = Number(recibidoStr);
   const campoCambio = document.getElementById('pago-cambio-texto');
-  
   if (recibido >= totalGlobalVenta) {
-    const devuelta = recibido - totalGlobalVenta;
-    campoCambio.textContent = `Cambio: ${formatearMoneda(devuelta)}`;
-    campoCambio.style.color = '#10b981';
+    campoCambio.textContent = `Cambio: ${formatearMoneda(recibido - totalGlobalVenta)}`; campoCambio.style.color = '#10b981';
   } else {
-    const falta = totalGlobalVenta - recibido;
-    campoCambio.textContent = `Falta: ${formatearMoneda(falta)}`;
-    campoCambio.style.color = '#e53935';
+    campoCambio.textContent = `Falta: ${formatearMoneda(totalGlobalVenta - recibido)}`; campoCambio.style.color = '#e53935';
   }
 }
+document.getElementById('pago-efectivo-recibido').addEventListener('input', function() { let val = this.value.replace(/\D/g, ''); if(val) { this.value = new Intl.NumberFormat('es-CO').format(val); calcularCambio(); } else { document.getElementById('pago-cambio-texto').textContent = ''; } });
 
-document.getElementById('pago-efectivo-recibido').addEventListener('input', function(e) {
-  let valor = this.value.replace(/\D/g, '');
-  if (valor !== '') {
-    this.value = new Intl.NumberFormat('es-CO').format(valor);
-    calcularCambio();
-  } else { document.getElementById('pago-cambio-texto').textContent = ''; }
-});
-
-// ======================== PROCESAR COBRO ========================
+// ======================== PROCESAR COBRO (SOPORTA OFFLINE) ========================
 async function procesarCobro() {
   const metodoPago = document.getElementById('metodo-pago-venta').value;
   const clienteFinal = document.getElementById('cliente-venta').value;
@@ -518,109 +497,111 @@ async function procesarCobro() {
   const numComprobante = Math.floor(Math.random() * 10000) + 1; 
   let htmlItems = ''; let itemsVenta = []; 
   
+  // 1. Reducimos el stock localmente de inmediato
   carrito.forEach(item => {
     const subtotal = item.precioFinal * item.cantidad; 
     itemsVenta.push({ id: item.id, nombre: item.nombre, cantidad: item.cantidad, precio_unitario: item.precioFinal, subtotal: subtotal, observacion: item.observacion });
     
+    // Restar de localStorage
+    const prodRef = productosReales.find(p => p.id === item.id);
+    if(prodRef) prodRef.stock -= item.cantidad;
+
     const obsImpresion = item.observacion ? `<br><span style="font-size:9px; color:#555;">${item.observacion}</span>` : '';
-    
-    htmlItems += `
-      <tr>
-        <td style="padding: 3px 0;">${item.cantidad}x ${item.nombre} ${obsImpresion}</td>
-        <td style="text-align: right; padding: 3px 0; vertical-align: top;">${formatearMoneda(subtotal)}</td>
-      </tr>
-    `;
+    htmlItems += `<tr><td style="padding: 3px 0;">${item.cantidad}x ${item.nombre} ${obsImpresion}</td><td style="text-align: right; padding: 3px 0; vertical-align: top;">${formatearMoneda(subtotal)}</td></tr>`;
   });
+
+  // Actualizar pantalla y memoria local inmediatamente
+  localStorage.setItem('pos_inventario', JSON.stringify(productosReales));
+  renderizarProductos();
 
   const fechaObj = new Date();
   const fechaCompleta = fechaObj.toLocaleString('es-CO');
   const fechaFiltro = fechaObj.toISOString().split('T')[0]; 
   const comprobanteCompleto = `${comercioActivo.prefijo}-${numComprobante}`;
+  const totalAContabilizar = (metodoPago === 'Plataforma (Crédito)') ? cuotaInicial : totalGlobalVenta;
 
   let infoCreditoTicket = '';
   if (metodoPago === 'Plataforma (Crédito)') {
-      const saldoPendiente = totalGlobalVenta - cuotaInicial;
-      infoCreditoTicket = `
-        <div style="font-size: 11px; margin-top: 10px; border-top: 1px dashed #000; padding-top: 5px;">
-            <strong>Detalle del Crédito:</strong><br>
-            Cuota Inicial: ${formatearMoneda(cuotaInicial)}<br>
-            Saldo Pendiente: ${formatearMoneda(saldoPendiente)}
-        </div>
-      `;
+      infoCreditoTicket = `<div style="font-size: 11px; margin-top: 10px; border-top: 1px dashed #000; padding-top: 5px;"><strong>Detalle del Crédito:</strong><br>Cuota Inicial: ${formatearMoneda(cuotaInicial)}<br>Saldo Pendiente: ${formatearMoneda(totalGlobalVenta - cuotaInicial)}</div>`;
   }
-  
   const obsTicket = observaciones ? `<div style="font-size: 11px; margin-top: 5px; font-style: italic;">Obs: ${observaciones}</div>` : '';
 
   const contenidoTiquete = `
     <div style="font-family: monospace; width: 58mm; padding: 2mm; color: #000;">
       <div style="text-align: center;">
         <h2 style="margin:0; font-size: 16px;">${comercioActivo.nombre}</h2>
-        <p style="margin: 4px 0; font-size: 11px;">
-          Prop: ${comercioActivo.propietario}<br>
-          NIT/CC: ${comercioActivo.nit}<br>
-          ${comercioActivo.direccion}<br>
-          Tel: ${comercioActivo.telefono}
-        </p>
-        
-        <p style="margin: 10px 0; border-top: 1px dashed #000; border-bottom: 1px dashed #000; padding: 5px 0;">
-          <strong>COMPROBANTE INTERNO DE VENTA</strong><br>
-          No. ${comprobanteCompleto}<br>
-          Fecha: ${fechaCompleta}<br>
-          Cajero: ${vendedor}
-        </p>
+        <p style="margin: 4px 0; font-size: 11px;">Prop: ${comercioActivo.propietario}<br>NIT/CC: ${comercioActivo.nit}<br>${comercioActivo.direccion}<br>Tel: ${comercioActivo.telefono}</p>
+        <p style="margin: 10px 0; border-top: 1px dashed #000; border-bottom: 1px dashed #000; padding: 5px 0;"><strong>COMPROBANTE INTERNO DE VENTA</strong><br>No. ${comprobanteCompleto}<br>Fecha: ${fechaCompleta}<br>Cajero: ${vendedor}</p>
       </div>
-      
-      <div style="font-size: 11px; margin-bottom: 10px;">
-        <strong>Cliente:</strong> ${clienteFinal}<br>
-        <strong>Forma de pago:</strong> ${metodoPago}
-      </div>
-
-      <table style="width: 100%; font-size: 11px; text-align: left; border-collapse: collapse;">
-        ${htmlItems}
-      </table>
-      
-      <p style="margin: 10px 0; border-top: 1px dashed #000; padding-top: 5px; font-size: 14px; text-align: right;">
-        <strong>TOTAL: ${formatearMoneda(totalGlobalVenta)}</strong>
-      </p>
-
-      ${infoCreditoTicket}
-      ${obsTicket}
-      
-      <p style="font-size: 9px; margin-top: 15px; text-align: center; line-height: 1.2;">
-        ${comercioActivo.leyenda}<br><br>
-        * Documento Soporte en adquisiciones a sujetos no obligados a expedir factura *
-      </p>
+      <div style="font-size: 11px; margin-bottom: 10px;"><strong>Cliente:</strong> ${clienteFinal}<br><strong>Forma de pago:</strong> ${metodoPago}</div>
+      <table style="width: 100%; font-size: 11px; text-align: left; border-collapse: collapse;">${htmlItems}</table>
+      <p style="margin: 10px 0; border-top: 1px dashed #000; padding-top: 5px; font-size: 14px; text-align: right;"><strong>TOTAL: ${formatearMoneda(totalGlobalVenta)}</strong></p>
+      ${infoCreditoTicket} ${obsTicket}
+      <p style="font-size: 9px; margin-top: 15px; text-align: center; line-height: 1.2;">${comercioActivo.leyenda}<br><br>* Documento Soporte en adquisiciones a sujetos no obligados a expedir factura *</p>
     </div>
   `;
 
+  // Imprimir
   const ventanaImpresion = window.open('', '_blank', 'width=300,height=500');
   ventanaImpresion.document.write(contenidoTiquete);
   ventanaImpresion.document.close();
   setTimeout(() => { ventanaImpresion.print(); ventanaImpresion.close(); }, 500);
 
-  try {
-    const updates = {};
-    carrito.forEach(item => {
-      const prodBase = productosReales.find(p => p.id === item.id);
-      if (prodBase) updates[`negocios/${currentUID}/inventario/${item.id}/stock`] = prodBase.stock - item.cantidad;
-    });
-    await update(ref(db), updates);
-    
-    const totalAContabilizar = (metodoPago === 'Plataforma (Crédito)') ? cuotaInicial : totalGlobalVenta;
+  const registroVenta = {
+    comprobante: comprobanteCompleto, fecha_hora: fechaCompleta, fecha_filtro: fechaFiltro, cliente: clienteFinal,
+    vendedor: vendedor, metodo_pago: metodoPago, total_venta: totalGlobalVenta, cuota_inicial: cuotaInicial,
+    abono_plataforma: abonoPlataforma, total: totalAContabilizar, observaciones: observaciones, items: itemsVenta, html_tiquete: contenidoTiquete 
+  };
 
-    const registroVenta = {
-      comprobante: comprobanteCompleto, fecha_hora: fechaCompleta, fecha_filtro: fechaFiltro, cliente: clienteFinal,
-      vendedor: vendedor, metodo_pago: metodoPago, total_venta: totalGlobalVenta, cuota_inicial: cuotaInicial,
-      abono_plataforma: abonoPlataforma, total: totalAContabilizar, observaciones: observaciones, items: itemsVenta, html_tiquete: contenidoTiquete 
-    };
-    
-    await set(push(ref(db, `negocios/${currentUID}/historial`)), registroVenta);
+  if (navigator.onLine) {
+    try {
+      const updates = {};
+      carrito.forEach(item => {
+        const prodBase = productosReales.find(p => p.id === item.id);
+        if (prodBase) updates[`negocios/${currentUID}/inventario/${item.id}/stock`] = prodBase.stock;
+      });
+      await update(ref(db), updates);
+      await set(push(ref(db, `negocios/${currentUID}/historial`)), registroVenta);
+    } catch (error) { 
+      guardarVentaOffline(registroVenta, carrito);
+    }
+  } else {
+    guardarVentaOffline(registroVenta, carrito);
+  }
 
-    vaciarCarrito(); cerrarModalPago();
-    document.getElementById('cuota-inicial').value = ''; document.getElementById('abono-plataforma').value = '';
-  } catch (error) { console.error(error); alert("Error actualizando base de datos."); }
+  vaciarCarrito(); cerrarModalPago();
+  document.getElementById('cuota-inicial').value = ''; document.getElementById('abono-plataforma').value = '';
 }
 window.procesarCobro = procesarCobro;
+
+// ======================== MOTOR OFFLINE ========================
+function guardarVentaOffline(venta, carritoActual) {
+  let cola = JSON.parse(localStorage.getItem('pos_ventas_offline') || '[]');
+  cola.push({ venta, carritoActual });
+  localStorage.setItem('pos_ventas_offline', JSON.stringify(cola));
+  alert("Sin conexión. Venta guardada localmente. Se sincronizará automáticamente cuando vuelva el internet.");
+}
+
+async function sincronizarVentasOffline() {
+  let cola = JSON.parse(localStorage.getItem('pos_ventas_offline') || '[]');
+  if(cola.length === 0) return;
+
+  cola.forEach(async (registro) => {
+    try {
+      await set(push(ref(db, `negocios/${currentUID}/historial`)), registro.venta);
+      const updates = {};
+      // Forzar que el stock de Firebase empate con el que calculamos offline
+      registro.carritoActual.forEach(item => {
+        const prod = productosReales.find(p => p.id === item.id);
+        if(prod) updates[`negocios/${currentUID}/inventario/${item.id}/stock`] = prod.stock;
+      });
+      await update(ref(db), updates);
+    } catch(e) { console.error("Error sincronizando venta offline", e); }
+  });
+  
+  localStorage.removeItem('pos_ventas_offline');
+  alert("Las ventas sin conexión se han sincronizado con el servidor.");
+}
 
 function cerrarSesion(e) { if(e) e.preventDefault(); signOut(auth).then(() => window.location.replace('index.html')); }
 window.cerrarSesion = cerrarSesion;
