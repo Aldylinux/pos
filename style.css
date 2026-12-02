@@ -170,19 +170,20 @@ select.cat-btn option { background: var(--bg-panel); color: var(--text-dark); fo
    ADAPTACIÓN PARA CELULARES Y TABLETS (RESPONSIVE DESIGN)
    ======================================================= */
 @media (max-width: 900px) {
-  /* Restablecemos body para no causar desbordamientos "mochos" */
-  body { overflow: hidden !important; }
+  /* Permite el scroll en toda la pantalla sin cortar contenido */
+  body { overflow: auto !important; }
   
   .app-container {
     flex-direction: column;
-    height: calc(100vh - 50px);
+    height: auto;
+    min-height: calc(100vh - 50px);
   }
   
   .main-content {
     padding: 15px;
-    padding-bottom: 80px; /* Deja espacio exacto para la barra inferior */
-    overflow-y: auto;
-    height: 100%;
+    padding-bottom: 80px; /* Deja espacio para la barra inferior */
+    height: auto;
+    overflow-x: hidden; /* Evita que el contenedor principal se ensanche */
   }
 
   /* La barra lateral se transforma en un Menú Inferior (Tab Bar) */
@@ -203,7 +204,6 @@ select.cat-btn option { background: var(--bg-panel); color: var(--text-dark); fo
     box-shadow: 0 -2px 10px rgba(0,0,0,0.05);
   }
   
-  /* Ocultamos los logos dentro de la barra en el celular */
   .sidebar .logo-pos, .sidebar-logo { display: none; } 
   .sidebar i { width: 45px; height: 45px; font-size: 20px; }
   .theme-switch { margin: 0; }
@@ -235,6 +235,7 @@ select.cat-btn option { background: var(--bg-panel); color: var(--text-dark); fo
     z-index: 1500;
     box-shadow: -5px 0 15px rgba(0,0,0,0.2);
     border-left: none;
+    transition: right 0.3s ease;
   }
   .cart-panel.open { right: 0; }
   
@@ -249,7 +250,6 @@ select.cat-btn option { background: var(--bg-panel); color: var(--text-dark); fo
     z-index: 1499;
   }
 
-  /* Reducir el tamaño de las tarjetas */
   .product-grid { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 12px; }
   .product-card { min-height: 190px; padding: 10px; }
   .product-image-container { height: 80px; margin-top: 10px; }
@@ -257,25 +257,29 @@ select.cat-btn option { background: var(--bg-panel); color: var(--text-dark); fo
   .product-title { font-size: 10px; }
   .product-price { font-size: 14px; }
   
-  /* Ajustar la cabecera y el buscador */
   .top-bar { flex-direction: column; align-items: stretch; }
   .search-box { max-width: 100%; }
   .global-header { padding: 0 15px; }
   
-  /* Adaptar Modales y Formularios */
   .modal { padding: 20px; margin: 10px; max-height: 90vh; overflow-y: auto; }
   .modal form > div[style*="display: flex"], 
   #modal-pago > div > div[style*="display: flex"] { flex-direction: column !important; gap: 10px !important; }
   .pago-opciones-rapidas { flex-direction: row; flex-wrap: wrap; }
   .btn-opcion-rapida { flex: 1; min-width: 30%; }
   
-  /* Permitir que las tablas de inventario se deslicen horizontalmente */
-  .data-table { display: block; overflow-x: auto; white-space: nowrap; }
-}
-
-@media (max-width: 450px) {
-  .header-brand { font-size: 15px; }
-  .sync-badge { font-size: 0; padding: 6px; }
-  .sync-badge i { font-size: 14px; margin: 0; }
-  .profile-dropdown, .sync-dropdown { right: -10px; width: 260px; }
+  /* CORRECCIÓN DE LAS TABLAS MOCHAS */
+  /* Envuelve las tablas en un contenedor desplazable y ajusta el ancho */
+  table.data-table {
+    display: block;
+    width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    white-space: nowrap; /* Evita que el texto se apile en pantallas muy estrechas */
+  }
+  
+  /* Ajuste específico para las tarjetas de resumen (Historial) para que no se desborden */
+  .caja-resumen {
+      flex-direction: column;
+      gap: 10px;
+  }
 }
