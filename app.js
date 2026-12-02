@@ -23,7 +23,6 @@ let currentUID = null;
 let initialLoad = true;
 let totalGlobalVenta = 0;
 
-// ======================== DETECTOR DE RED Y SINCRONIZADOR ========================
 const connectedRef = ref(db, ".info/connected");
 onValue(connectedRef, (snap) => {
   const isOnline = snap.val() === true;
@@ -33,7 +32,6 @@ onValue(connectedRef, (snap) => {
   if (isOnline) sincronizarVentasOffline();
 });
 
-// ======================== SESIÓN Y CARGA ========================
 setPersistence(auth, browserLocalPersistence).then(() => {
   onAuthStateChanged(auth, (user) => {
     if (user) {
@@ -47,8 +45,8 @@ setPersistence(auth, browserLocalPersistence).then(() => {
       cargarPerfilYProductos(); 
       cargarClientes();
     } else {
-      if (!initialLoad) window.location.replace('/');
-      else setTimeout(() => { if(!auth.currentUser) window.location.replace('/'); }, 1000);
+      if (!initialLoad) window.location.replace('index.html');
+      else setTimeout(() => { if(!auth.currentUser) window.location.replace('index.html'); }, 1000);
     }
   });
 }).catch(console.error);
@@ -306,6 +304,7 @@ function actualizarCarritoHTML() {
   const lista = document.getElementById('lista-carrito');
   const btnVenderMain = document.getElementById('btn-vender-main');
   const spanTotalArticulos = document.getElementById('total-articulos');
+  const mobileBadge = document.getElementById('mobile-cart-badge');
 
   if (carrito.length === 0) {
     lista.innerHTML = `<div class="empty-cart"><i class="fas fa-shopping-basket"></i><p>Aquí verás los productos que elijas en tu próxima venta</p></div>`;
@@ -315,6 +314,8 @@ function actualizarCarritoHTML() {
       btnVenderMain.disabled = true;
     }
     if (spanTotalArticulos) spanTotalArticulos.textContent = "0 Productos";
+    if (mobileBadge) mobileBadge.style.display = 'none';
+    
     totalGlobalVenta = 0;
     return;
   }
@@ -355,6 +356,10 @@ function actualizarCarritoHTML() {
   
   if (btnVenderMain) btnVenderMain.innerHTML = `<span>Vender</span><span id="gran-total">${formatearMoneda(totalGlobalVenta)}</span>`;
   if (spanTotalArticulos) spanTotalArticulos.textContent = `${articulos} Producto(s)`;
+  if (mobileBadge) {
+    mobileBadge.textContent = articulos;
+    mobileBadge.style.display = 'inline-block';
+  }
 }
 
 function abrirModalEditarItem(id) {
@@ -474,7 +479,6 @@ function calcularCambio() {
 }
 document.getElementById('pago-efectivo-recibido').addEventListener('input', function() { let val = this.value.replace(/\D/g, ''); if(val) { this.value = new Intl.NumberFormat('es-CO').format(val); calcularCambio(); } else { document.getElementById('pago-cambio-texto').textContent = ''; } });
 
-// ======================== PROCESAR COBRO ========================
 async function procesarCobro() {
   const metodoPago = document.getElementById('metodo-pago-venta').value;
   const clienteFinal = document.getElementById('cliente-venta').value;
@@ -590,5 +594,5 @@ async function sincronizarVentasOffline() {
   alert("Las ventas sin conexión se han sincronizado con el servidor.");
 }
 
-function cerrarSesion(e) { if(e) e.preventDefault(); signOut(auth).then(() => window.location.replace('/')); }
+function cerrarSesion(e) { if(e) e.preventDefault(); signOut(auth).then(() => window.location.replace('index.html')); }
 window.cerrarSesion = cerrarSesion;

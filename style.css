@@ -32,6 +32,13 @@ body { background-color: var(--bg-app); color: var(--text-dark); height: 100vh; 
 .header-brand { font-size: 20px; font-weight: bold; color: var(--text-dark); letter-spacing: 0.5px; text-transform: capitalize; }
 .header-actions { display: flex; align-items: center; gap: 15px; }
 
+/* Botón Hamburger (Tres Rayitas) para Móviles */
+.mobile-cart-toggle { display: none; }
+.cart-badge-count { position: absolute; top: -5px; right: -8px; background: #e53935; color: white; font-size: 9px; font-weight: bold; padding: 3px 6px; border-radius: 12px; border: 2px solid var(--header-bg); }
+
+/* Fondo oscuro cuando se abre el carrito en móvil */
+.cart-overlay { display: none; }
+
 /* Botones de Sincronización */
 .sync-btn-group { display: flex; align-items: center; gap: 10px; cursor: pointer; position: relative; }
 .sync-badge { background: #e0f2fe; color: #0284c7; padding: 4px 10px; border-radius: 12px; font-size: 11px; font-weight: bold; display: flex; align-items: center; gap: 5px; }
@@ -66,7 +73,7 @@ body { background-color: var(--bg-app); color: var(--text-dark); height: 100vh; 
 .sidebar-logo:hover { transform: scale(1.1); border-color: #0ea5e9; }
 
 /* Distribución principal */
-.app-container { display: flex; flex: 1; overflow: hidden; }
+.app-container { display: flex; flex: 1; overflow: hidden; position: relative; }
 
 /* Barra lateral */
 .sidebar { width: 80px; background: var(--bg-panel); border-right: 1px solid var(--border-color); display: flex; flex-direction: column; align-items: center; padding-top: 20px; gap: 30px; position: relative; transition: background-color 0.3s; z-index: 10; }
@@ -114,7 +121,7 @@ select.cat-btn option { background: var(--bg-panel); color: var(--text-dark); fo
 .product-price { font-size: 16px; font-weight: bold; color: var(--text-dark); margin-top: auto; }
 
 /* Panel del Carrito */
-.cart-panel { width: 360px; background: var(--bg-panel); border-left: 1px solid var(--border-color); display: flex; flex-direction: column; padding: 20px; box-shadow: -5px 0 15px rgba(0,0,0,0.03); z-index: 10; transition: background-color 0.3s; }
+.cart-panel { width: 360px; background: var(--bg-panel); border-left: 1px solid var(--border-color); display: flex; flex-direction: column; padding: 20px; box-shadow: -5px 0 15px rgba(0,0,0,0.03); z-index: 10; transition: right 0.3s ease; }
 .cart-header { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px dashed var(--border-color); padding-bottom: 15px; margin-bottom: 15px; }
 .cart-header h3 { font-size: 18px; color: var(--text-dark); }
 .btn-clear { background: none; border: none; color: var(--text-muted); font-size: 16px; cursor: pointer; transition: 0.2s; }
@@ -163,29 +170,19 @@ select.cat-btn option { background: var(--bg-panel); color: var(--text-dark); fo
    ADAPTACIÓN PARA CELULARES Y TABLETS (RESPONSIVE DESIGN)
    ======================================================= */
 @media (max-width: 900px) {
-  body {
-    overflow-y: auto; /* Permite deslizar toda la pantalla en móvil */
-  }
+  /* Restablecemos body para no causar desbordamientos "mochos" */
+  body { overflow: hidden !important; }
   
   .app-container {
     flex-direction: column;
-    overflow-y: visible;
-    padding-bottom: 75px; /* Deja espacio para que el menú no tape el carrito */
+    height: calc(100vh - 50px);
   }
   
   .main-content {
     padding: 15px;
-    overflow-y: visible;
-  }
-  
-  /* El carrito se coloca debajo de los productos */
-  .cart-panel {
-    width: 100%;
-    border-left: none;
-    border-top: 2px dashed var(--border-color);
-    padding: 15px;
-    box-shadow: none;
-    order: 2; 
+    padding-bottom: 80px; /* Deja espacio exacto para la barra inferior */
+    overflow-y: auto;
+    height: 100%;
   }
 
   /* La barra lateral se transforma en un Menú Inferior (Tab Bar) */
@@ -212,11 +209,48 @@ select.cat-btn option { background: var(--bg-panel); color: var(--text-dark); fo
   .theme-switch { margin: 0; }
   .nav-link { margin-bottom: 0 !important; }
 
-  /* Reducir el tamaño de las tarjetas para que quepan 2 o 3 en la pantalla */
-  .product-grid {
-    grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
-    gap: 12px;
+  /* Mostrar Botón Hamburger para desplegar el panel de cobro */
+  .mobile-cart-toggle {
+    display: flex !important;
+    align-items: center;
+    justify-content: center;
+    background: none;
+    border: none;
+    font-size: 22px;
+    color: var(--text-dark);
+    cursor: pointer;
+    position: relative;
+    padding-right: 10px;
   }
+  
+  /* El carrito se oculta por defecto en la derecha de la pantalla */
+  .cart-panel {
+    position: fixed;
+    top: 50px;
+    right: -100%;
+    width: 85%;
+    max-width: 400px;
+    height: calc(100vh - 50px - 65px);
+    background: var(--bg-panel);
+    z-index: 1500;
+    box-shadow: -5px 0 15px rgba(0,0,0,0.2);
+    border-left: none;
+  }
+  .cart-panel.open { right: 0; }
+  
+  .cart-overlay.active {
+    display: block;
+    position: fixed;
+    top: 50px;
+    left: 0;
+    width: 100%;
+    height: calc(100vh - 50px - 65px);
+    background: rgba(0,0,0,0.5);
+    z-index: 1499;
+  }
+
+  /* Reducir el tamaño de las tarjetas */
+  .product-grid { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 12px; }
   .product-card { min-height: 190px; padding: 10px; }
   .product-image-container { height: 80px; margin-top: 10px; }
   .product-image-container img { max-height: 80px; }
@@ -228,38 +262,20 @@ select.cat-btn option { background: var(--bg-panel); color: var(--text-dark); fo
   .search-box { max-width: 100%; }
   .global-header { padding: 0 15px; }
   
-  /* Adaptar las ventanas emergentes (Modales) */
+  /* Adaptar Modales y Formularios */
   .modal { padding: 20px; margin: 10px; max-height: 90vh; overflow-y: auto; }
-  
-  /* Apilar los campos de los formularios uno debajo del otro */
   .modal form > div[style*="display: flex"], 
-  #modal-pago > div > div[style*="display: flex"] {
-    flex-direction: column !important;
-    gap: 10px !important;
-  }
-
-  /* Si hay opciones rápidas de pago, ponerlas en fila */
-  .pago-opciones-rapidas {
-    flex-direction: row;
-    flex-wrap: wrap;
-  }
-  .btn-opcion-rapida {
-    flex: 1;
-    min-width: 30%;
-  }
+  #modal-pago > div > div[style*="display: flex"] { flex-direction: column !important; gap: 10px !important; }
+  .pago-opciones-rapidas { flex-direction: row; flex-wrap: wrap; }
+  .btn-opcion-rapida { flex: 1; min-width: 30%; }
   
   /* Permitir que las tablas de inventario se deslicen horizontalmente */
   .data-table { display: block; overflow-x: auto; white-space: nowrap; }
 }
 
 @media (max-width: 450px) {
-  /* Letra más pequeña para el nombre de la tienda */
   .header-brand { font-size: 15px; }
-  
-  /* Ocultar la palabra "Disponible" y dejar solo el ícono de Wi-Fi */
   .sync-badge { font-size: 0; padding: 6px; }
   .sync-badge i { font-size: 14px; margin: 0; }
-  
-  /* Asegurar que los menús desplegables no se salgan de la pantalla */
   .profile-dropdown, .sync-dropdown { right: -10px; width: 260px; }
 }

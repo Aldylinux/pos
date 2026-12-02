@@ -16,6 +16,12 @@
     <div class="header-brand" id="global-nombre-negocio">Cargando...</div>
     
     <div class="header-actions">
+      <!-- BOTÓN DE MENÚ PARA COBRO (Tres rayitas, solo visible en celular) -->
+      <button class="mobile-cart-toggle" onclick="window.toggleCartPanel()">
+        <i class="fas fa-bars"></i>
+        <span id="mobile-cart-badge" class="cart-badge-count" style="display: none;">0</span>
+      </button>
+
       <!-- Botón de Sincronización -->
       <div class="sync-btn-group" onclick="event.stopPropagation(); window.toggleDropdown('sync-dropdown')">
         <span class="sync-badge" id="red-status"><i class="fas fa-wifi"></i> Disponible</span>
@@ -53,6 +59,9 @@
 
   <div class="app-container">
     
+    <!-- Fondo oscuro para cuando se abre el carrito en celular -->
+    <div class="cart-overlay" id="cart-overlay" onclick="window.toggleCartPanel()"></div>
+
     <aside class="sidebar">
       <div class="logo-pos">
         <img src="logo.png" alt="Logo" class="sidebar-logo" onerror="this.outerHTML='<i class=\'fas fa-store\'></i>'">
@@ -87,7 +96,8 @@
       <div class="product-grid" id="grid-productos"></div>
     </main>
 
-    <aside class="cart-panel">
+    <!-- IDENTIFICADOR AÑADIDO AL PANEL (id="cart-panel") -->
+    <aside class="cart-panel" id="cart-panel">
       <div class="cart-header" style="border-bottom: none; margin-bottom: 5px; padding-bottom: 0;">
         <h3 style="display: flex; align-items: center; gap: 8px;">Factura de venta <i class="fas fa-bolt" style="color: #6366f1; background: #e0e7ff; padding: 4px 6px; border-radius: 50%; font-size: 10px;"></i></h3>
         <div style="display: flex; gap: 10px; color: var(--text-muted);">
@@ -338,7 +348,7 @@
     </div>
   </div>
 
-  <!-- SCRIPT GLOBAL UNIFICADO CON INSTALADOR PWA -->
+  <!-- SCRIPT GLOBAL UNIFICADO CON INSTALADOR PWA Y MENÚ MÓVIL -->
   <script>
     const savedTheme = localStorage.getItem('theme') || 'light';
     document.documentElement.setAttribute('data-theme', savedTheme);
@@ -368,6 +378,14 @@
         if (syncDrop) syncDrop.classList.remove('active');
         if (elem) elem.classList.toggle('active');
       }
+    };
+
+    // Función que abre y cierra el panel lateral del carrito en el móvil
+    window.toggleCartPanel = function() {
+      const panel = document.getElementById('cart-panel');
+      const overlay = document.getElementById('cart-overlay');
+      if(panel) panel.classList.toggle('open');
+      if(overlay) overlay.classList.toggle('active');
     };
 
     document.addEventListener('click', function(event) {
