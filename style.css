@@ -32,13 +32,6 @@ body { background-color: var(--bg-app); color: var(--text-dark); height: 100vh; 
 .header-brand { font-size: 20px; font-weight: bold; color: var(--text-dark); letter-spacing: 0.5px; text-transform: capitalize; }
 .header-actions { display: flex; align-items: center; gap: 15px; }
 
-/* Botón Hamburger (Tres Rayitas) para Móviles */
-.mobile-cart-toggle { display: none; }
-.cart-badge-count { position: absolute; top: -5px; right: -8px; background: #e53935; color: white; font-size: 9px; font-weight: bold; padding: 3px 6px; border-radius: 12px; border: 2px solid var(--header-bg); }
-
-/* Fondo oscuro cuando se abre el carrito en móvil */
-.cart-overlay { display: none; }
-
 /* Botones de Sincronización */
 .sync-btn-group { display: flex; align-items: center; gap: 10px; cursor: pointer; position: relative; }
 .sync-badge { background: #e0f2fe; color: #0284c7; padding: 4px 10px; border-radius: 12px; font-size: 11px; font-weight: bold; display: flex; align-items: center; gap: 5px; }
@@ -71,6 +64,11 @@ body { background-color: var(--bg-app); color: var(--text-dark); height: 100vh; 
 .login-logo { width: 90px; height: 90px; object-fit: cover; margin-bottom: 15px; border-radius: 50%; border: 3px solid var(--border-color); box-shadow: 0 4px 10px rgba(0,0,0,0.05); }
 .sidebar-logo { width: 48px; height: 48px; object-fit: cover; margin-bottom: 20px; border-radius: 50%; border: 2px solid var(--border-color); transition: 0.3s; }
 .sidebar-logo:hover { transform: scale(1.1); border-color: #0ea5e9; }
+
+/* Botón Hamburger (Tres Rayitas) Oculto en PC */
+.mobile-cart-toggle { display: none; }
+.cart-badge-count { position: absolute; top: -5px; right: -5px; background: #e53935; color: white; font-size: 10px; font-weight: bold; padding: 2px 6px; border-radius: 12px; }
+.cart-overlay { display: none; }
 
 /* Distribución principal */
 .app-container { display: flex; flex: 1; overflow: hidden; position: relative; }
@@ -124,15 +122,12 @@ select.cat-btn option { background: var(--bg-panel); color: var(--text-dark); fo
 .cart-panel { width: 360px; background: var(--bg-panel); border-left: 1px solid var(--border-color); display: flex; flex-direction: column; padding: 20px; box-shadow: -5px 0 15px rgba(0,0,0,0.03); z-index: 10; transition: right 0.3s ease; }
 .cart-header { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px dashed var(--border-color); padding-bottom: 15px; margin-bottom: 15px; }
 .cart-header h3 { font-size: 18px; color: var(--text-dark); }
-.btn-clear { background: none; border: none; color: var(--text-muted); font-size: 16px; cursor: pointer; transition: 0.2s; }
-.btn-clear:hover { color: #e53935; }
 
 .cart-items { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
 .empty-cart { text-align: center; color: var(--text-muted); margin-top: 50px; }
 .empty-cart i { font-size: 40px; margin-bottom: 10px; opacity: 0.5; }
 
 .cart-item { display: flex; justify-content: space-between; align-items: center; padding: 10px; background: var(--input-bg); border-radius: 10px; border: 1px solid var(--border-color); transition: border-color 0.2s; }
-.cart-item:hover { border-color: #0ea5e9; }
 .item-info { flex: 1; cursor: pointer; padding-right: 10px; }
 .item-title { font-size: 12px; font-weight: 600; color: var(--text-dark); text-transform: uppercase; }
 .item-price { font-size: 13px; color: #d32f2f; font-weight: 600; margin-top: 4px; display: flex; gap: 5px; align-items: center; }
@@ -153,77 +148,102 @@ select.cat-btn option { background: var(--bg-panel); color: var(--text-dark); fo
 .resumen-inferior-carrito { display: flex; justify-content: space-between; align-items: center; padding: 12px 15px; border: 1px solid var(--border-color); border-radius: 8px; background: var(--bg-panel); }
 .resumen-texto { font-size: 13px; font-weight: bold; color: var(--text-dark); }
 .resumen-cancelar { color: #00b49f; font-size: 13px; font-weight: normal; cursor: pointer; transition: 0.2s; }
-.resumen-cancelar:hover { color: #009987; text-decoration: underline; }
 
 /* Modales y Formularios */
 .credit-fields { display: none; margin-bottom: 15px; }
 .credit-fields.active { display: block; }
 .pago-opciones-rapidas { margin-top: 10px; display: flex; flex-direction: column; gap: 8px; }
 .btn-opcion-rapida { background: var(--bg-panel); border: 1px solid var(--border-color); padding: 10px; border-radius: 6px; color: var(--text-dark); cursor: pointer; font-weight: 600; transition: 0.2s; }
-.btn-opcion-rapida:hover { border-color: #0ea5e9; color: #0ea5e9; }
 .btn-obs-rapida { background: var(--input-bg); border: 1px solid var(--border-color); padding: 4px 8px; border-radius: 15px; color: var(--text-muted); font-size: 11px; cursor: pointer; margin-right: 5px; transition: 0.2s; }
-.btn-obs-rapida:hover { background: #e0f2fe; color: #0284c7; border-color: #bae6fd; }
 .modal-input { width: 100%; padding: 10px; border: 1px solid var(--border-color); border-radius: 6px; background: var(--input-bg); color: var(--text-dark); outline: none; font-size: 14px; }
-.modal-input:focus { border-color: #0ea5e9; }
+
 
 /* =======================================================
    ADAPTACIÓN PARA CELULARES Y TABLETS (RESPONSIVE DESIGN)
    ======================================================= */
 @media (max-width: 900px) {
-  /* Permite el scroll en toda la pantalla sin cortar contenido */
-  body { overflow: auto !important; }
+  /* Soluciona el error de las pantallas mochas (desbordamiento) */
+  body { overflow: hidden !important; }
   
   .app-container {
     flex-direction: column;
-    height: auto;
-    min-height: calc(100vh - 50px);
+    height: calc(100vh - 50px);
+    width: 100vw;
   }
   
   .main-content {
+    width: 100%;
     padding: 15px;
-    padding-bottom: 80px; /* Deja espacio para la barra inferior */
-    height: auto;
-    overflow-x: hidden; /* Evita que el contenedor principal se ensanche */
+    padding-bottom: 85px; /* Espacio para la barra inferior */
+    overflow-y: auto;
+    overflow-x: hidden; 
   }
 
-  /* La barra lateral se transforma en un Menú Inferior (Tab Bar) */
+  /* ----------------------------------------------------
+     CORRECCIÓN DE LAS TABLAS (INVENTARIO / HISTORIAL) 
+     ---------------------------------------------------- */
+  .data-table {
+    display: block !important;
+    width: 100% !important;
+    max-width: calc(100vw - 30px); /* Fuerza a que no rompa la pantalla */
+    overflow-x: auto !important; /* Habilita el scroll horizontal con el dedo */
+    white-space: nowrap !important;
+    -webkit-overflow-scrolling: touch;
+  }
+  .data-table th, .data-table td { padding: 12px 10px; font-size: 13px; }
+  
+  .caja-resumen { flex-direction: column; gap: 10px; margin-bottom: 15px; }
+  .tarjeta-caja { width: 100%; }
+
+  /* ----------------------------------------------------
+     LA BARRA LATERAL PASA A SER MENÚ INFERIOR
+     ---------------------------------------------------- */
   .sidebar {
     flex-direction: row;
-    width: 100%;
+    width: 100vw;
     height: 65px;
     padding: 0 15px;
-    border-right: none;
-    border-top: 1px solid var(--border-color);
     position: fixed;
     bottom: 0;
     left: 0;
-    justify-content: space-between;
-    align-items: center;
-    z-index: 2000;
+    justify-content: space-around;
     background: var(--bg-panel);
+    border-top: 1px solid var(--border-color);
     box-shadow: 0 -2px 10px rgba(0,0,0,0.05);
+    z-index: 2000;
   }
-  
-  .sidebar .logo-pos, .sidebar-logo { display: none; } 
+  .sidebar .logo-pos, .sidebar-logo { display: none; }
   .sidebar i { width: 45px; height: 45px; font-size: 20px; }
   .theme-switch { margin: 0; }
   .nav-link { margin-bottom: 0 !important; }
 
-  /* Mostrar Botón Hamburger para desplegar el panel de cobro */
+  /* ----------------------------------------------------
+     EL BOTÓN DE TRES RAYITAS EN LA ESQUINA DERECHA
+     ---------------------------------------------------- */
+  .header-actions {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
   .mobile-cart-toggle {
     display: flex !important;
     align-items: center;
     justify-content: center;
-    background: none;
+    background: var(--text-dark); /* Color oscuro para resaltar */
+    color: white;
     border: none;
-    font-size: 22px;
-    color: var(--text-dark);
+    border-radius: 8px;
+    width: 36px;
+    height: 36px;
+    font-size: 18px;
     cursor: pointer;
+    order: 3; /* Esto es magia: empuja el botón a la extrema derecha, después del perfil */
     position: relative;
-    padding-right: 10px;
   }
-  
-  /* El carrito se oculta por defecto en la derecha de la pantalla */
+
+  /* ----------------------------------------------------
+     EL PANEL DE COBRO SE VUELVE UNA CORTINA DESLIZANTE
+     ---------------------------------------------------- */
   .cart-panel {
     position: fixed;
     top: 50px;
@@ -244,42 +264,32 @@ select.cat-btn option { background: var(--bg-panel); color: var(--text-dark); fo
     position: fixed;
     top: 50px;
     left: 0;
-    width: 100%;
+    width: 100vw;
     height: calc(100vh - 50px - 65px);
     background: rgba(0,0,0,0.5);
     z-index: 1499;
   }
 
+  /* Adaptaciones visuales menores para celular */
   .product-grid { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 12px; }
   .product-card { min-height: 190px; padding: 10px; }
   .product-image-container { height: 80px; margin-top: 10px; }
   .product-image-container img { max-height: 80px; }
   .product-title { font-size: 10px; }
   .product-price { font-size: 14px; }
-  
   .top-bar { flex-direction: column; align-items: stretch; }
   .search-box { max-width: 100%; }
   .global-header { padding: 0 15px; }
-  
   .modal { padding: 20px; margin: 10px; max-height: 90vh; overflow-y: auto; }
   .modal form > div[style*="display: flex"], 
   #modal-pago > div > div[style*="display: flex"] { flex-direction: column !important; gap: 10px !important; }
   .pago-opciones-rapidas { flex-direction: row; flex-wrap: wrap; }
   .btn-opcion-rapida { flex: 1; min-width: 30%; }
-  
-  /* CORRECCIÓN DE LAS TABLAS MOCHAS */
-  /* Envuelve las tablas en un contenedor desplazable y ajusta el ancho */
-  table.data-table {
-    display: block;
-    width: 100%;
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
-    white-space: nowrap; /* Evita que el texto se apile en pantallas muy estrechas */
-  }
-  
-  /* Ajuste específico para las tarjetas de resumen (Historial) para que no se desborden */
-  .caja-resumen {
-      flex-direction: column;
-      gap: 10px;
-  }
+}
+
+@media (max-width: 450px) {
+  .header-brand { font-size: 15px; }
+  .sync-badge { font-size: 0; padding: 6px; }
+  .sync-badge i { font-size: 14px; margin: 0; }
+  .profile-dropdown, .sync-dropdown { right: -10px; width: 260px; }
 }
