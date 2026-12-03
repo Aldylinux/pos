@@ -479,11 +479,6 @@ function calcularCambio() {
 }
 document.getElementById('pago-efectivo-recibido').addEventListener('input', function() { let val = this.value.replace(/\D/g, ''); if(val) { this.value = new Intl.NumberFormat('es-CO').format(val); calcularCambio(); } else { document.getElementById('pago-cambio-texto').textContent = ''; } });
 
-function convertirTitulo(str) {
-  if (!str) return '';
-  return str.toLowerCase().split(' ').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
-}
-
 // ======================== PROCESAR COBRO Y GENERAR TIRILLA 80mm ========================
 async function procesarCobro() {
   const metodoPago = document.getElementById('metodo-pago-venta').value;
@@ -531,18 +526,21 @@ async function procesarCobro() {
       <span style="font-style: italic;">${observaciones}</span>
     </div>` : '';
 
-  const firmaVendedor = convertirTitulo(vendedor);
-  const firmaCliente = convertirTitulo(clienteFinal.split(' (')[0]);
+  // MAGIA APLICADA: Forzamos texto en minúsculas y usamos text-transform en CSS
+  // Esto soluciona de raíz el problema de las firmas gigantes
+  const vendedorMinusculas = vendedor.toLowerCase();
+  const clienteMinusculas = clienteFinal.split(' (')[0].toLowerCase();
   
-  // SE ARREGLÓ EL TAMAÑO DE LA FIRMA A 20px PARA QUE NO SE SALGA DEL TICKET
   const firmasTicket = `
     <div style="display: flex; justify-content: space-between; margin-top: 40px; font-size: 10px; text-align: center;">
       <div style="width: 45%;">
-        <div style="font-family: 'Great Vibes', cursive; font-size: 20px; line-height: 1; transform: rotate(-5deg); min-height: 25px; display: flex; align-items: flex-end; justify-content: center;">${firmaVendedor}</div>
+        <!-- Firma vendedor en tamaño 20px, forzada a minúsculas y capitalizada con CSS -->
+        <div style="font-family: 'Great Vibes', cursive; font-size: 20px; line-height: 1; transform: rotate(-5deg); min-height: 25px; display: flex; align-items: flex-end; justify-content: center; text-transform: capitalize;">${vendedorMinusculas}</div>
         <div style="border-top: 1px solid #000; padding-top: 3px;">Firma Vendedor</div>
       </div>
       <div style="width: 45%;">
-        <div style="font-family: 'Great Vibes', cursive; font-size: 20px; line-height: 1; transform: rotate(-5deg); min-height: 25px; display: flex; align-items: flex-end; justify-content: center;">${firmaCliente}</div>
+        <!-- Firma cliente en tamaño 20px, forzada a minúsculas y capitalizada con CSS -->
+        <div style="font-family: 'Great Vibes', cursive; font-size: 20px; line-height: 1; transform: rotate(-5deg); min-height: 25px; display: flex; align-items: flex-end; justify-content: center; text-transform: capitalize;">${clienteMinusculas}</div>
         <div style="border-top: 1px solid #000; padding-top: 3px;">Firma Cliente</div>
       </div>
     </div>
@@ -585,6 +583,7 @@ async function procesarCobro() {
   setTimeout(() => { ventanaImpresion.print(); ventanaImpresion.close(); }, 800);
 
   const registroVenta = {
+    // Al guardar en Firebase, se guarda un ID único basado en el tiempo exacto para que el historial nunca se desordene.
     comprobante: comprobanteCompleto, fecha_hora: fechaCompleta, fecha_filtro: fechaFiltro, cliente: clienteFinal,
     vendedor: vendedor, metodo_pago: metodoPago, total_venta: totalGlobalVenta, cuota_inicial: cuotaInicial,
     abono_plataforma: abonoPlataforma, total: totalAContabilizar, observaciones: observaciones, items: itemsVenta, html_tiquete: contenidoTiquete 
