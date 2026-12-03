@@ -1,6 +1,6 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
 import { getAuth, onAuthStateChanged, signOut, setPersistence, browserLocalPersistence } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
-import { getDatabase, ref, get, onValue, update, push, set } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
+import { getDatabase, ref, get, onValue, update, push, set, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyAp6jTYjesCK55QFi-fk-T-f5ENBAbp5iY",
@@ -24,14 +24,29 @@ let initialLoad = true;
 let totalGlobalVenta = 0;
 let cuentaRegresivaInterval;
 
-const connectedRef = ref(db, ".info/connected");
-onValue(connectedRef, (snap) => {
-  const isOnline = snap.val() === true;
+// Control de conexión sin usar rutas con punto (.info) que dan error en Firebase v10
+function actualizarEstadoRed() {
+  const isOnline = navigator.onLine;
   if (typeof window.setNetworkBadge === 'function') {
     window.setNetworkBadge(isOnline);
   }
-  if (isOnline) sincronizarVentasOffline();
-});
+  if (isOnline && currentUID) sincronizarVentasOffline();
+}
+window.addEventListener('online', actualizarEstadoRed);
+window.addEventListener('offline', actualizarEstadoRed);
+actualizarEstadoRed();
+
+// Obtiene la hora real desde los servidores de Google sin depender del reloj del dispositivo
+async function obtenerHoraServidor(uid) {
+  const pingRef = ref(db, `negocios/${uid}/_ping_tiempo`);
+  await set(pingRef, serverTimestamp());
+  const snap = await get(pingRef);
+  const horaServidor = snap.val();
+  if (horaServidor) {
+    localStorage.setItem('pos_ultima_hora_servidor', String(horaServidor));
+  }
+  return horaServidor;
+}
 
 setPersistence(auth, browserLocalPersistence).then(() => {
   onAuthStateChanged(auth, (user) => {
@@ -45,6 +60,7 @@ setPersistence(auth, browserLocalPersistence).then(() => {
       cargarDesdeCacheLocal(); 
       cargarPerfilYProductos(); 
       cargarClientes();
+      if (navigator.onLine) sincronizarVentasOffline();
     } else {
       if (!initialLoad) window.location.replace('/');
       else setTimeout(() => { if(!auth.currentUser) window.location.replace('/'); }, 1000);
@@ -93,6 +109,7 @@ function cargarPerfilYProductos() {
       if (nombreGlobalSpan) nombreGlobalSpan.textContent = comercioActivo.nombre;
       cargarVendedoresLocales();
       
+      // Verificar licencia contra la hora real del servidor
       verificarLicencia(data.perfil);
     }
   });
@@ -112,24 +129,33 @@ function cargarPerfilYProductos() {
 }
 
 // ======================== MOTOR DE LICENCIAS (SAAS) ========================
-function verificarLicencia(perfilDatos) {
-  const offsetRef = ref(db, ".info/serverTimeOffset");
-  get(offsetRef).then(snap => {
-     const offset = snap.val() || 0;
-     const serverTime = new Date().getTime() + offset;
-     
-     const licenciaRef = ref(db, `negocios/${currentUID}/licencia`);
-     onValue(licenciaRef, (licSnap) => { 
-        const licencia = licSnap.val();
-        
-        get(ref(db, `negocios/${currentUID}/inventario`)).then(invSnap => {
-            const numProductos = invSnap.exists() ? Object.keys(invSnap.val()).length : 0;
-            get(ref(db, `negocios/${currentUID}/historial`)).then(histSnap => {
-                const numVentas = histSnap.exists() ? Object.keys(histSnap.val()).length : 0;
-                procesarEstadoLicencia(licencia, serverTime, numProductos, numVentas, perfilDatos);
-            });
-        });
-     });
+async function verificarLicencia(perfilDatos) {
+  const uid = currentUID || (auth.currentUser && auth.currentUser.uid);
+  if (!uid) return;
+
+  let serverTime;
+  try {
+    serverTime = await obtenerHoraServidor(uid);
+  } catch (e) {
+    // Si no hay internet, usamos la mayor hora conocida para evitar trampas atrasando el reloj
+    const ultimaHora = Number(localStorage.getItem('pos_ultima_hora_servidor') || 0);
+    serverTime = Math.max(Date.now(), ultimaHora);
+  }
+
+  const licenciaRef = ref(db, `negocios/${uid}/licencia`);
+  onValue(licenciaRef, (licSnap) => { 
+    const licencia = licSnap.val();
+    if (licencia && licencia.fecha_vencimiento) {
+      localStorage.setItem('pos_licencia_vencimiento', String(licencia.fecha_vencimiento));
+    }
+
+    get(ref(db, `negocios/${uid}/inventario`)).then(invSnap => {
+      const numProductos = invSnap.exists() ? Object.keys(invSnap.val()).length : 0;
+      get(ref(db, `negocios/${uid}/historial`)).then(histSnap => {
+        const numVentas = histSnap.exists() ? Object.keys(histSnap.val()).length : 0;
+        procesarEstadoLicencia(licencia, serverTime, numProductos, numVentas, perfilDatos);
+      });
+    });
   });
 }
 
@@ -147,6 +173,7 @@ function procesarEstadoLicencia(licencia, serverTime, numProductos, numVentas, p
   if(document.getElementById('lic-stat-prods')) document.getElementById('lic-stat-prods').textContent = numProductos;
   if(document.getElementById('lic-stat-ventas')) document.getElementById('lic-stat-ventas').textContent = numVentas;
 
+  // 1. CLIENTE NUEVO SIN LICENCIA
   if (!licencia) {
       titulo.textContent = "¡Bienvenido a Premium POS!";
       titulo.style.color = "#10b981";
@@ -167,11 +194,13 @@ function procesarEstadoLicencia(licencia, serverTime, numProductos, numVentas, p
   const tiempoRestante = licencia.fecha_vencimiento - serverTime;
   const diasRestantes = tiempoRestante / (1000 * 60 * 60 * 24);
 
+  // Más de 1.5 días restantes: licencia al día
   if (diasRestantes > 1.5) {
       modal.style.display = 'none';
       return;
   }
 
+  // 2. LICENCIA VENCIDA (BLOQUEO TOTAL)
   if (diasRestantes <= 0) {
       titulo.textContent = "Licencia Expirada";
       titulo.style.color = "#e53935";
@@ -190,6 +219,7 @@ function procesarEstadoLicencia(licencia, serverTime, numProductos, numVentas, p
       return;
   }
 
+  // 3. AVISO PREVENTIVO (FALTA 1 DÍA)
   if (diasRestantes > 0 && diasRestantes <= 1.5) {
       titulo.textContent = "¡Renovación Próxima!";
       titulo.style.color = "#f59e0b";
@@ -208,25 +238,24 @@ function procesarEstadoLicencia(licencia, serverTime, numProductos, numVentas, p
   }
 }
 
-window.activarPrueba = function() {
+window.activarPrueba = async function() {
   const user = auth.currentUser;
   if (!user) return alert("Error: Sesión no encontrada.");
   
-  const offsetRef = ref(db, ".info/serverTimeOffset");
-  get(offsetRef).then(snap => {
-     const offset = snap.val() || 0;
-     const serverTime = new Date().getTime() + offset;
-     const unDiaMilisegundos = 24 * 60 * 60 * 1000;
-     
-     set(ref(db, `negocios/${user.uid}/licencia`), {
-         estado: 'prueba',
-         fecha_vencimiento: serverTime + unDiaMilisegundos,
-         valor_mensualidad: 20000
-     }).then(() => {
-         document.getElementById('modal-licencia').style.display = 'none';
-         alert("¡Tu día de prueba ha comenzado! Registra tus productos y haz tu primera venta.");
-     });
-  });
+  try {
+    const serverTime = await obtenerHoraServidor(user.uid);
+    const unDiaMilisegundos = 24 * 60 * 60 * 1000;
+    
+    await set(ref(db, `negocios/${user.uid}/licencia`), {
+      estado: 'prueba',
+      fecha_vencimiento: serverTime + unDiaMilisegundos,
+      valor_mensualidad: 20000
+    });
+    document.getElementById('modal-licencia').style.display = 'none';
+    alert("¡Tu día de prueba ha comenzado! Registra tus productos y haz tu primera venta.");
+  } catch (err) {
+    alert(`Error activando prueba: ${err.message}`);
+  }
 }
 
 window.cerrarModalLicencia = function() {
@@ -262,9 +291,8 @@ window.contactarSoporteLicencia = function() {
    window.open(`https://api.whatsapp.com/send?phone=573027364763&text=${encodeURIComponent(texto)}`, '_blank');
 }
 
-// ======================== HERRAMIENTAS DE DESARROLLADOR CORREGIDAS ========================
-window.simularLicencia = function(diasRestantes) {
-  // Pide el usuario directamente a Firebase Authentication para evitar errores de null
+// ======================== HERRAMIENTAS DE DESARROLLADOR (SIN RUTAS .info) ========================
+window.simularLicencia = async function(diasRestantes) {
   const user = auth.currentUser;
   
   if (!user) {
@@ -272,25 +300,19 @@ window.simularLicencia = function(diasRestantes) {
     return;
   }
   
-  alert(`Iniciando actualización a ${diasRestantes} días para el usuario ${user.uid}...`); 
-  
-  const offsetRef = ref(db, ".info/serverTimeOffset");
-  get(offsetRef).then(snap => {
-     const serverTime = new Date().getTime() + (snap.val() || 0);
-     const tiempoExtra = diasRestantes <= 0 ? -(1000 * 60 * 60 * 24) : (diasRestantes * 24 * 60 * 60 * 1000); 
-     
-     set(ref(db, `negocios/${user.uid}/licencia`), {
-         estado: diasRestantes <= 0 ? 'suspendida' : 'activa',
-         fecha_vencimiento: serverTime + tiempoExtra,
-         valor_mensualidad: 20000
-     }).then(() => {
-         window.location.reload();
-     }).catch(err => {
-         alert(`❌ Error al guardar la licencia: ${err.message}`);
-     });
-  }).catch(err => {
-     alert(`❌ Error conectando con el reloj de Firebase: ${err.message}`);
-  });
+  try {
+    const serverTime = await obtenerHoraServidor(user.uid);
+    const tiempoExtra = diasRestantes <= 0 ? -(1000 * 60 * 60 * 24) : (diasRestantes * 24 * 60 * 60 * 1000); 
+    
+    await set(ref(db, `negocios/${user.uid}/licencia`), {
+      estado: diasRestantes <= 0 ? 'suspendida' : 'activa',
+      fecha_vencimiento: serverTime + tiempoExtra,
+      valor_mensualidad: 20000
+    });
+    window.location.reload();
+  } catch (err) {
+    alert(`❌ Error al guardar la licencia: ${err.message}`);
+  }
 }
 
 function cargarVendedoresLocales() {
