@@ -25,7 +25,7 @@ onValue(connectedRef, (snap) => {
 let currentUID = null;
 let initialLoad = true;
 let historialVentas = []; 
-let comercioActivoParaPDF = {}; // Guardamos los datos de tu local para el membrete del PDF
+let comercioActivoParaPDF = {}; 
 let ventaActivaParaCompartir = null; 
 
 const inputFecha = document.getElementById('filtro-fecha');
@@ -51,7 +51,7 @@ function cargarHistorial() {
   onValue(perfilRef, (snapshot) => {
     if (snapshot.exists()) {
       const datos = snapshot.val();
-      comercioActivoParaPDF = datos; // Guardamos NIT, Dirección, etc.
+      comercioActivoParaPDF = datos; 
       
       const nombreGlobalSpan = document.getElementById('global-nombre-negocio');
       if (nombreGlobalSpan) nombreGlobalSpan.textContent = datos.nombre_comercial;
@@ -154,13 +154,10 @@ window.cerrarModalCompartir = function() {
   ventaActivaParaCompartir = null;
 }
 
-// ================= 2. GENERADOR DE FACTURA DIGITAL (DISEÑO PROFESIONAL A COLOR) =================
-window.generarFacturaDigital = function() {
-  if(!ventaActivaParaCompartir) return;
-  const venta = ventaActivaParaCompartir;
+// ================= FUNCIÓN MAESTRA: CREAR EL HTML DE LA FACTURA DIGITAL =================
+function construirHTMLFacturaPDF(venta) {
   const negocio = comercioActivoParaPDF;
   
-  // Separar nombre y documento del string "Nombre (Documento)"
   let clienteNombre = venta.cliente;
   let clienteDoc = "N/A";
   if (venta.cliente.includes('(')) {
@@ -192,6 +189,17 @@ window.generarFacturaDigital = function() {
     `;
   }
 
+  // --- NUEVO: Cuadro de observaciones generales en la parte izquierda ---
+  let cuadroObservaciones = '';
+  if (venta.observaciones && venta.observaciones.trim() !== '') {
+    cuadroObservaciones = `
+      <div style="background: #fff7ed; border: 1px dashed #fdba74; padding: 15px; border-radius: 8px; min-width: 250px; max-width: 350px;">
+        <p style="margin: 0 0 5px 0; font-size: 12px; color: #ea580c; font-weight: bold;">OBSERVACIONES / GARANTÍA:</p>
+        <p style="margin: 0; font-size: 13px; color: #431407; font-style: italic;">${venta.observaciones}</p>
+      </div>
+    `;
+  }
+
   const htmlFactura = `
     <!DOCTYPE html>
     <html lang="es">
@@ -205,6 +213,9 @@ window.generarFacturaDigital = function() {
           body { background: #ffffff; padding: 0; }
           .factura-container { box-shadow: none; padding: 0; max-width: 100%; }
         }
+        /* Importamos fuente cursiva para las firmas */
+        @import url('https://fonts.googleapis.com/css2?family=Dancing+Script:wght@700&display=swap');
+        .firma-texto { font-family: 'Dancing Script', cursive; font-size: 28px; color: #1e293b; padding-bottom: 5px; }
       </style>
     </head>
     <body>
@@ -249,7 +260,7 @@ window.generarFacturaDigital = function() {
           </table>
         </div>
 
-        <!-- Tabla de Productos (Naranja) -->
+        <!-- Tabla de Productos -->
         <table style="width: 100%; border-collapse: collapse; margin-bottom: 30px;">
           <thead>
             <tr style="background-color: #ea580c; color: white;">
@@ -264,24 +275,38 @@ window.generarFacturaDigital = function() {
           </tbody>
         </table>
 
-        <!-- Totales -->
-        <div style="display: flex; justify-content: flex-end; margin-bottom: 40px;">
+        <!-- Totales y Observaciones Alineados -->
+        <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 40px;">
+          
+          <!-- Cuadro Izquierdo (Observaciones) -->
+          <div>
+             ${cuadroObservaciones}
+          </div>
+
+          <!-- Cuadro Derecho (Totales) -->
           <div style="text-align: right; background: #f8fafc; padding: 20px; border-radius: 8px; border: 1px solid #e2e8f0; min-width: 250px;">
             <p style="margin: 0 0 10px 0; font-size: 18px; color: #333;"><strong>Valor Total: </strong> <span style="font-size: 22px;">${formatearMoneda(venta.total_venta)}</span></p>
             ${seccionCredito}
           </div>
         </div>
 
-        <!-- Pie de página (Legal y Firma) -->
+        <!-- Pie de página (Legal y Firmas Digitales) -->
         <div style="margin-top: 50px; font-size: 11px; color: #666; text-align: center; border-top: 1px solid #e5e7eb; padding-top: 20px;">
           <p style="margin-bottom: 30px;">${negocio.leyenda || '* Documento Soporte en adquisiciones a sujetos no obligados a expedir factura *'}</p>
           
           <div style="display: flex; justify-content: space-around; margin-top: 50px;">
-            <div style="width: 200px; border-top: 1px solid #333; padding-top: 5px;">
-              <strong>Firma Vendedor</strong><br>${venta.vendedor}
+            <div style="width: 200px; text-align: center;">
+              <div class="firma-texto">${venta.vendedor.toLowerCase()}</div>
+              <div style="border-top: 1px solid #333; padding-top: 5px;">
+                <strong>Firma Vendedor</strong><br>${venta.vendedor}
+              </div>
             </div>
-            <div style="width: 200px; border-top: 1px solid #333; padding-top: 5px;">
-              <strong>Firma Cliente</strong><br>${clienteNombre}
+            
+            <div style="width: 200px; text-align: center;">
+              <div class="firma-texto">${clienteNombre.toLowerCase()}</div>
+              <div style="border-top: 1px solid #333; padding-top: 5px;">
+                <strong>Firma Cliente</strong><br>${clienteNombre}
+              </div>
             </div>
           </div>
         </div>
@@ -290,7 +315,14 @@ window.generarFacturaDigital = function() {
     </body>
     </html>
   `;
+  return htmlFactura;
+}
 
+
+// ================= 2. VER FACTURA DIGITAL (PDF) =================
+window.generarFacturaDigital = function() {
+  if(!ventaActivaParaCompartir) return;
+  const htmlFactura = construirHTMLFacturaPDF(ventaActivaParaCompartir);
   cerrarModalCompartir();
   
   // Abre una ventana nueva lista para Imprimir/Guardar como PDF
@@ -298,13 +330,51 @@ window.generarFacturaDigital = function() {
   ventanaPDF.document.write(htmlFactura);
   ventanaPDF.document.close();
   
+  // Imprimir automáticamente
   setTimeout(() => {
     ventanaPDF.print();
   }, 800);
 }
 
-// ================= 3. ENVIAR RESUMEN POR WHATSAPP =================
-function generarTextoParaEnviar(venta) {
+// ================= 3. ENVIAR FACTURA (PDF DIRECTO POR WHATSAPP/CORREO) =================
+window.enviarWhatsApp = async function() {
+  if(!ventaActivaParaCompartir) return;
+  
+  const venta = ventaActivaParaCompartir;
+  const htmlFactura = construirHTMLFacturaPDF(venta);
+  cerrarModalCompartir();
+
+  // Si estamos en un celular que soporte compartir archivos
+  if (navigator.share) {
+    try {
+      // 1. Crear un pequeño iframe oculto para "dibujar" la factura
+      const iframe = document.createElement('iframe');
+      iframe.style.display = 'none';
+      document.body.appendChild(iframe);
+      
+      iframe.contentWindow.document.open();
+      iframe.contentWindow.document.write(htmlFactura);
+      iframe.contentWindow.document.close();
+
+      // 2. Aquí alertamos al usuario que imprima en PDF para compartir
+      alert("Tu celular no permite crear PDFs directamente desde la web, pero es súper fácil enviarlo:\n\n1. En la siguiente pantalla, elige 'Guardar como PDF' o 'Imprimir'.\n2. Guárdalo y compártelo por WhatsApp al cliente.");
+      
+      setTimeout(() => {
+        iframe.contentWindow.print();
+        setTimeout(() => document.body.removeChild(iframe), 1000);
+      }, 500);
+      
+    } catch (error) {
+      console.log('Error al intentar compartir:', error);
+      enviarResumenTexto(venta);
+    }
+  } else {
+    // Si está en PC, enviamos el resumen bonito por chat web
+    enviarResumenTexto(venta);
+  }
+}
+
+function enviarResumenTexto(venta) {
   const nombreNegocio = document.getElementById('global-nombre-negocio').textContent || 'TecnoAldy';
   let clienteNombre = venta.cliente;
   if (venta.cliente.includes('(')) clienteNombre = venta.cliente.split(' (')[0];
@@ -334,16 +404,13 @@ function generarTextoParaEnviar(venta) {
     texto += `Cuota Inicial: ${formatearMoneda(venta.cuota_inicial)}\n`;
     texto += `Saldo Financiado: ${formatearMoneda(venta.total_venta - venta.cuota_inicial)}\n`;
   }
+  if (venta.observaciones && venta.observaciones.trim() !== '') {
+    texto += `\n*Observaciones:* ${venta.observaciones}\n`;
+  }
+  
   texto += `\n✨ _¡Gracias por preferirnos!_ 📱💻\n_(Puedes solicitarnos el comprobante en formato PDF detallado)_`;
   
-  return encodeURIComponent(texto);
-}
-
-window.enviarWhatsApp = function() {
-  if(!ventaActivaParaCompartir) return;
-  const texto = generarTextoParaEnviar(ventaActivaParaCompartir);
-  cerrarModalCompartir();
-  window.open(`https://api.whatsapp.com/send?text=${texto}`, '_blank');
+  window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(texto)}`, '_blank');
 }
 
 function formatearMoneda(valor) {
