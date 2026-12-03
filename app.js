@@ -798,3 +798,23 @@ async function sincronizarVentasOffline() {
 
 function cerrarSesion(e) { if(e) e.preventDefault(); signOut(auth).then(() => window.location.replace('index.html')); }
 window.cerrarSesion = cerrarSesion;
+
+// ======================== HERRAMIENTAS DE DESARROLLADOR (TEST DE LICENCIA) ========================
+window.simularLicencia = function(diasRestantes) {
+  const offsetRef = ref(db, ".info/serverTimeOffset");
+  get(offsetRef).then(snap => {
+     const serverTime = new Date().getTime() + (snap.val() || 0);
+     
+     // Si son 0 días, le restamos 2 horas para que quede 100% vencida en el pasado
+     const tiempoExtra = diasRestantes <= 0 ? -(1000 * 60 * 60 * 2) : (diasRestantes * 24 * 60 * 60 * 1000); 
+     
+     set(ref(db, `negocios/${currentUID}/licencia`), {
+         estado: diasRestantes <= 0 ? 'suspendida' : 'activa',
+         fecha_vencimiento: serverTime + tiempoExtra,
+         valor_mensualidad: 20000
+     }).then(() => {
+         alert(`¡Magia! Licencia ajustada a ${diasRestantes} días en Firebase. La página se recargará.`);
+         window.location.reload();
+     });
+  });
+}

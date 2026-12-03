@@ -61,6 +61,12 @@
     
     <!-- Fondo oscuro para cuando se abre el carrito en celular -->
     <div class="cart-overlay" id="cart-overlay" onclick="window.toggleCartPanel()"></div>
+    <!-- BOTONES SECRETOS DE TEST (Bórralos cuando vayas a vender el sistema) -->
+      <div style="display: flex; flex-direction: column; gap: 5px; margin-top: auto; margin-bottom: 10px; width: 100%; padding: 0 5px;">
+        <button onclick="window.simularLicencia(0)" style="background: #e53935; color: white; border: none; font-size: 8px; padding: 5px; cursor: pointer; border-radius: 4px;" title="Vencer Licencia">0 Días</button>
+        <button onclick="window.simularLicencia(1)" style="background: #f59e0b; color: white; border: none; font-size: 8px; padding: 5px; cursor: pointer; border-radius: 4px;" title="Aviso Preventivo">1 Día</button>
+        <button onclick="window.simularLicencia(30)" style="background: #10b981; color: white; border: none; font-size: 8px; padding: 5px; cursor: pointer; border-radius: 4px;" title="Pagar Mensualidad">30 Días</button>
+      </div>
 
     <aside class="sidebar">
       <div class="logo-pos">
@@ -70,6 +76,14 @@
       <a href="pos" class="nav-link"><i class="fas fa-th-large active" title="Punto de Venta"></i></a>
       <a href="inventario" class="nav-link"><i class="fas fa-box" title="Inventario"></i></a>
       <a href="historial" class="nav-link"><i class="fas fa-file-invoice" title="Historial"></i></a>
+      
+      <!-- BOTONES SECRETOS DE TEST (AQUÍ ADENTRO DE LA SIDEBAR) -->
+      <div style="display: flex; flex-direction: column; gap: 5px; margin-top: auto; margin-bottom: 10px; width: 100%; padding: 0 5px;">
+        <button onclick="window.simularLicencia(0)" style="background: #e53935; color: white; border: none; font-size: 8px; padding: 5px; cursor: pointer; border-radius: 4px;" title="Vencer Licencia">0 Días</button>
+        <button onclick="window.simularLicencia(1)" style="background: #f59e0b; color: white; border: none; font-size: 8px; padding: 5px; cursor: pointer; border-radius: 4px;" title="Aviso Preventivo">1 Día</button>
+        <button onclick="window.simularLicencia(30)" style="background: #10b981; color: white; border: none; font-size: 8px; padding: 5px; cursor: pointer; border-radius: 4px;" title="Pagar Mensualidad">30 Días</button>
+      </div>
+
       <div class="theme-switch" onclick="window.toggleTheme()" title="Cambiar tema">
         <i class="fas fa-moon" id="theme-icon"></i>
       </div>
@@ -477,6 +491,6 @@
     }
   </script>
 
-  <script type="module" src="app.js?v=11.0"></script>
+  <script type="module" src="app.js?v=12.0"></script>
 </body>
 </html>
