@@ -29,7 +29,7 @@ function actualizarEstadoRed() {
   if (typeof window.setNetworkBadge === 'function') {
     window.setNetworkBadge(isOnline);
   }
-  if (isOnline && currentUID) sincronizarVentasOffline();
+  if (isOnline && currentUID) window.sincronizarVentasOffline();
 }
 window.addEventListener('online', actualizarEstadoRed);
 window.addEventListener('offline', actualizarEstadoRed);
@@ -58,7 +58,7 @@ setPersistence(auth, browserLocalPersistence).then(() => {
       cargarDesdeCacheLocal(); 
       cargarPerfilYProductos(); 
       cargarClientes();
-      if (navigator.onLine) sincronizarVentasOffline();
+      if (navigator.onLine) window.sincronizarVentasOffline();
     } else {
       if (!initialLoad) window.location.replace('/');
       else setTimeout(() => { if(!auth.currentUser) window.location.replace('/'); }, 1000);
@@ -118,7 +118,7 @@ function cargarPerfilYProductos() {
   });
 }
 
-// ======================== MOTOR DE LICENCIAS VIP ========================
+// ======================== MOTOR DE LICENCIAS VIP (SAAS) ========================
 async function verificarLicencia(perfilDatos) {
   const uid = currentUID || (auth.currentUser && auth.currentUser.uid);
   if (!uid) return;
@@ -242,7 +242,8 @@ function procesarEstadoLicencia(licencia, serverTime, numProductos, numVentas, p
 window.activarPrueba = async function() {
   const user = auth.currentUser;
   if (!user) {
-    Swal.fire({ icon: 'error', title: 'Oops...', text: 'Sesión no encontrada.', confirmButtonColor: '#0ea5e9' });
+    if (window.Swal) Swal.fire({ icon: 'error', title: 'Oops...', text: 'Sesión no encontrada.', confirmButtonColor: '#0ea5e9' });
+    else alert('Sesión no encontrada.');
     return;
   }
   
@@ -256,14 +257,19 @@ window.activarPrueba = async function() {
       valor_mensualidad: 20000
     });
     
-    Swal.fire({
-      icon: 'success',
-      title: '¡Prueba Activada!',
-      text: 'Tu día de prueba ha comenzado. Registra tus productos y haz tu primera venta.',
-      confirmButtonColor: '#10b981'
-    });
+    if (window.Swal) {
+      Swal.fire({
+        icon: 'success',
+        title: '¡Prueba Activada!',
+        text: 'Tu día de prueba ha comenzado. Registra tus productos y haz tu primera venta.',
+        confirmButtonColor: '#10b981'
+      });
+    } else {
+      alert('Tu día de prueba ha comenzado. Registra tus productos y haz tu primera venta.');
+    }
   } catch (err) {
-    Swal.fire({ icon: 'error', title: 'Error', text: `Error activando prueba: ${err.message}`, confirmButtonColor: '#0ea5e9' });
+    if (window.Swal) Swal.fire({ icon: 'error', title: 'Error', text: `Error activando prueba: ${err.message}`, confirmButtonColor: '#0ea5e9' });
+    else alert(`Error activando prueba: ${err.message}`);
   }
 }
 
@@ -338,12 +344,17 @@ document.getElementById('filtro-categoria').addEventListener('change', renderiza
 
 function renderizarProductos() {
   const grid = document.getElementById('grid-productos');
+  if (!grid) return;
+  
   grid.innerHTML = '';
-  const textoBusqueda = document.getElementById('buscador').value.toLowerCase();
-  const categoriaFiltro = document.getElementById('filtro-categoria').value;
+  const buscadorElem = document.getElementById('buscador');
+  const filtroElem = document.getElementById('filtro-categoria');
+  
+  const textoBusqueda = buscadorElem ? buscadorElem.value.toLowerCase() : '';
+  const categoriaFiltro = filtroElem ? filtroElem.value : 'Todos';
 
   let productosFiltrados = productosReales.filter(prod => {
-    const coincideTexto = prod.nombre.toLowerCase().includes(textoBusqueda) || prod.codigo.toLowerCase().includes(textoBusqueda);
+    const coincideTexto = prod.nombre.toLowerCase().includes(textoBusqueda) || (prod.codigo && prod.codigo.toLowerCase().includes(textoBusqueda));
     const coincideCategoria = categoriaFiltro === "Todos" || prod.categoria === categoriaFiltro;
     return coincideTexto && coincideCategoria;
   });
@@ -363,7 +374,7 @@ function renderizarProductos() {
   productosFiltrados.forEach(prod => {
     const card = document.createElement('div');
     card.className = 'product-card';
-    card.onclick = () => agregarAlCarrito(prod.id);
+    card.onclick = () => window.agregarAlCarrito(prod.id);
     
     const imgHTML = prod.imagen ? `<img src="${prod.imagen}">` : `<div class="product-image-placeholder"><i class="fas fa-image"></i></div>`;
     const stockStatus = prod.stock <= 5 ? `<div style="font-size: 10px; color: #e53935; margin-top: 5px;"><i class="fas fa-exclamation-triangle"></i> Quedan ${prod.stock}</div>` : '';
@@ -372,7 +383,7 @@ function renderizarProductos() {
     
     card.innerHTML = `
       <div class="prod-sku-badge">${prod.codigo}</div>
-      <div class="prod-star-badge ${isFav}" onclick="toggleFavorito(event, '${prod.id}', ${!!prod.favorito})" title="Marcar como favorito">
+      <div class="prod-star-badge ${isFav}" onclick="window.toggleFavorito(event, '${prod.id}', ${!!prod.favorito})" title="Marcar como favorito">
         <i class="${starIcon}"></i>
       </div>
       <div class="product-image-container">${imgHTML}</div>
@@ -384,10 +395,11 @@ function renderizarProductos() {
   });
 }
 
-async function toggleFavorito(event, id, estadoActual) {
+window.toggleFavorito = async function(event, id, estadoActual) {
   event.stopPropagation(); 
   if(!navigator.onLine) {
-    Swal.fire({ icon: 'warning', title: 'Sin conexión', text: 'Conéctate a internet para cambiar favoritos.', confirmButtonColor: '#f59e0b' });
+    if (window.Swal) Swal.fire({ icon: 'warning', title: 'Sin conexión', text: 'Conéctate a internet para cambiar favoritos.', confirmButtonColor: '#f59e0b' });
+    else alert('Conéctate a internet para cambiar favoritos.');
     return;
   }
   try {
@@ -396,7 +408,6 @@ async function toggleFavorito(event, id, estadoActual) {
     await update(ref(db), updates);
   } catch (error) { console.error(error); }
 }
-window.toggleFavorito = toggleFavorito;
 
 function cargarClientes() {
   const clientesRef = ref(db, `negocios/${currentUID}/clientes`);
@@ -415,6 +426,8 @@ function cargarClientes() {
 
 function renderizarOpcionesClientes() {
     const selectCliente = document.getElementById('cliente-venta');
+    if (!selectCliente) return;
+    
     selectCliente.innerHTML = `<option value="Consumidor final">Consumidor final (222222222222)</option>`;
     clientesReales.forEach(cli => {
         const nombreCompleto = `${cli.nombre1} ${cli.apellido}`.trim();
@@ -433,49 +446,58 @@ window.cerrarModalCliente = function() {
   document.getElementById('modal-cliente').style.display = 'none'; 
 }
 
-document.getElementById('form-cliente').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  if(!navigator.onLine) {
-    Swal.fire({ icon: 'warning', title: 'Sin conexión', text: 'Debes tener internet para guardar un nuevo cliente en la base de datos.', confirmButtonColor: '#f59e0b' });
-    return;
-  }
-  
-  const btn = document.getElementById('btn-guardar-cliente');
-  btn.textContent = "Guardando..."; btn.disabled = true;
-  try {
-    const nuevoCliente = {
-      tipo_doc: document.getElementById('cli-tipo-doc').value,
-      documento: document.getElementById('cli-doc').value,
-      nombre1: document.getElementById('cli-nombre1').value,
-      nombre2: document.getElementById('cli-nombre2').value || "",
-      apellido: document.getElementById('cli-apellido').value,
-      telefono: document.getElementById('cli-tel').value,
-      correo: document.getElementById('cli-correo').value || "",
-      ciudad: document.getElementById('cli-ciudad').value || ""
-    };
-    await push(ref(db, `negocios/${currentUID}/clientes`), nuevoCliente);
-    cerrarModalCliente();
-    Swal.fire({
-      icon: 'success',
-      title: '¡Cliente Guardado!',
-      showConfirmButton: false,
-      timer: 1500
-    });
-  } catch (error) { 
-    console.error(error); 
-    Swal.fire({ icon: 'error', title: 'Error', text: 'Error al guardar cliente.', confirmButtonColor: '#0ea5e9' });
-  } 
-  finally { btn.textContent = "Guardar Cliente"; btn.disabled = false; }
-});
+const formCliente = document.getElementById('form-cliente');
+if (formCliente) {
+  formCliente.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if(!navigator.onLine) {
+      if (window.Swal) Swal.fire({ icon: 'warning', title: 'Sin conexión', text: 'Debes tener internet para guardar un nuevo cliente en la base de datos.', confirmButtonColor: '#f59e0b' });
+      else alert('Debes tener internet para guardar un nuevo cliente en la base de datos.');
+      return;
+    }
+    
+    const btn = document.getElementById('btn-guardar-cliente');
+    btn.textContent = "Guardando..."; btn.disabled = true;
+    try {
+      const nuevoCliente = {
+        tipo_doc: document.getElementById('cli-tipo-doc').value,
+        documento: document.getElementById('cli-doc').value,
+        nombre1: document.getElementById('cli-nombre1').value,
+        nombre2: document.getElementById('cli-nombre2').value || "",
+        apellido: document.getElementById('cli-apellido').value,
+        telefono: document.getElementById('cli-tel').value,
+        correo: document.getElementById('cli-correo').value || "",
+        ciudad: document.getElementById('cli-ciudad').value || ""
+      };
+      await push(ref(db, `negocios/${currentUID}/clientes`), nuevoCliente);
+      window.cerrarModalCliente();
+      if (window.Swal) {
+        Swal.fire({
+          icon: 'success',
+          title: '¡Cliente Guardado!',
+          showConfirmButton: false,
+          timer: 1500
+        });
+      } else {
+        alert('¡Cliente Guardado!');
+      }
+    } catch (error) { 
+      console.error(error); 
+      if (window.Swal) Swal.fire({ icon: 'error', title: 'Error', text: 'Error al guardar cliente.', confirmButtonColor: '#0ea5e9' });
+      else alert('Error al guardar cliente.');
+    } 
+    finally { btn.textContent = "Guardar Cliente"; btn.disabled = false; }
+  });
+}
 
-// AHORA SÍ, ESTAS FUNCIONES DE BOTONES ESTÁN 100% ENLAZADAS AL WINDOW Y NO SERÁN BLOQUEADAS
 window.agregarAlCarrito = function(id) {
   const producto = productosReales.find(p => p.id === id);
   if (!producto) return;
   const itemEnCarrito = carrito.find(item => item.id === id);
   
   if ((itemEnCarrito ? itemEnCarrito.cantidad : 0) + 1 > producto.stock) {
-    Swal.fire({ icon: 'info', title: 'Stock Límite', text: `Solo quedan ${producto.stock} unidades de este producto.`, confirmButtonColor: '#0ea5e9' });
+    if (window.Swal) Swal.fire({ icon: 'info', title: 'Stock Límite', text: `Solo quedan ${producto.stock} unidades de este producto.`, confirmButtonColor: '#0ea5e9' });
+    else alert(`Solo quedan ${producto.stock} unidades de este producto.`);
     return;
   }
   if (itemEnCarrito) {
@@ -498,7 +520,8 @@ window.modificarCantidad = function(id, cambio) {
   if (index !== -1) {
     const productoBase = productosReales.find(p => p.id === id);
     if (cambio > 0 && carrito[index].cantidad + cambio > productoBase.stock) {
-      Swal.fire({ icon: 'info', title: 'Stock Límite', text: 'Stock máximo alcanzado.', confirmButtonColor: '#0ea5e9' });
+      if (window.Swal) Swal.fire({ icon: 'info', title: 'Stock Límite', text: 'Stock máximo alcanzado.', confirmButtonColor: '#0ea5e9' });
+      else alert('Stock máximo alcanzado.');
       return;
     }
     carrito[index].cantidad += cambio;
@@ -521,6 +544,8 @@ function actualizarCarritoHTML() {
   const btnVenderMain = document.getElementById('btn-vender-main');
   const spanTotalArticulos = document.getElementById('total-articulos');
   const mobileBadge = document.getElementById('mobile-cart-badge');
+
+  if (!lista) return;
 
   if (carrito.length === 0) {
     lista.innerHTML = `<div class="empty-cart"><i class="fas fa-shopping-basket"></i><p>Aquí verás los productos que elijas en tu próxima venta</p></div>`;
@@ -556,15 +581,15 @@ function actualizarCarritoHTML() {
     const div = document.createElement('div');
     div.className = 'cart-item';
     div.innerHTML = `
-      <div class="item-info" onclick="abrirModalEditarItem('${item.id}')">
+      <div class="item-info" onclick="window.abrirModalEditarItem('${item.id}')">
         <div class="item-title">${item.nombre}</div>
         <div class="item-price">${originalPriceHTML} ${formatearMoneda(item.precioFinal)}</div>
         ${obsHTML}
       </div>
       <div class="item-controls">
-        <button class="qty-btn" onclick="modificarCantidad('${item.id}', -1)">-</button>
+        <button class="qty-btn" onclick="window.modificarCantidad('${item.id}', -1)">-</button>
         <span>${item.cantidad}</span>
-        <button class="qty-btn" onclick="modificarCantidad('${item.id}', 1)">+</button>
+        <button class="qty-btn" onclick="window.modificarCantidad('${item.id}', 1)">+</button>
       </div>
     `;
     lista.appendChild(div);
@@ -602,7 +627,7 @@ window.cerrarModalEditarItem = function() {
 
 window.eliminarItemTotalmente = function() {
   carrito = carrito.filter(i => i.id !== document.getElementById('edit-item-id').value);
-  cerrarModalEditarItem(); actualizarCarritoHTML();
+  window.cerrarModalEditarItem(); actualizarCarritoHTML();
 }
 
 function calcularTotalEdicion(desdeFinal = false) {
@@ -621,32 +646,43 @@ function calcularTotalEdicion(desdeFinal = false) {
   document.getElementById('edit-item-total-display').textContent = formatearMoneda(final * cantidad);
 }
 
-document.getElementById('edit-item-precio-base').addEventListener('input', function() { let val = this.value.replace(/\D/g, ''); if(val) this.value = new Intl.NumberFormat('es-CO').format(val); calcularTotalEdicion(false); });
-document.getElementById('edit-item-descuento').addEventListener('input', () => calcularTotalEdicion(false));
-document.getElementById('edit-item-cantidad').addEventListener('input', () => calcularTotalEdicion(false));
-document.getElementById('edit-item-precio-final').addEventListener('input', function() { let val = this.value.replace(/\D/g, ''); if(val) this.value = new Intl.NumberFormat('es-CO').format(val); calcularTotalEdicion(true); });
+const editPrecioBase = document.getElementById('edit-item-precio-base');
+if (editPrecioBase) editPrecioBase.addEventListener('input', function() { let val = this.value.replace(/\D/g, ''); if(val) this.value = new Intl.NumberFormat('es-CO').format(val); calcularTotalEdicion(false); });
 
-document.getElementById('form-editar-item').addEventListener('submit', function(e) {
-  e.preventDefault();
-  const id = document.getElementById('edit-item-id').value;
-  const index = carrito.findIndex(i => i.id === id);
-  if (index !== -1) {
-    const productoBase = productosReales.find(p => p.id === id);
-    const nuevaCant = Number(document.getElementById('edit-item-cantidad').value) || 1;
-    if (nuevaCant > productoBase.stock) {
-        Swal.fire({ icon: 'info', title: 'Stock Límite', text: 'Stock máximo alcanzado.', confirmButtonColor: '#0ea5e9' });
-        return;
+const editDescuento = document.getElementById('edit-item-descuento');
+if (editDescuento) editDescuento.addEventListener('input', () => calcularTotalEdicion(false));
+
+const editCantidad = document.getElementById('edit-item-cantidad');
+if (editCantidad) editCantidad.addEventListener('input', () => calcularTotalEdicion(false));
+
+const editPrecioFinal = document.getElementById('edit-item-precio-final');
+if (editPrecioFinal) editPrecioFinal.addEventListener('input', function() { let val = this.value.replace(/\D/g, ''); if(val) this.value = new Intl.NumberFormat('es-CO').format(val); calcularTotalEdicion(true); });
+
+const formEditarItem = document.getElementById('form-editar-item');
+if (formEditarItem) {
+  formEditarItem.addEventListener('submit', function(e) {
+    e.preventDefault();
+    const id = document.getElementById('edit-item-id').value;
+    const index = carrito.findIndex(i => i.id === id);
+    if (index !== -1) {
+      const productoBase = productosReales.find(p => p.id === id);
+      const nuevaCant = Number(document.getElementById('edit-item-cantidad').value) || 1;
+      if (nuevaCant > productoBase.stock) {
+          if (window.Swal) Swal.fire({ icon: 'info', title: 'Stock Límite', text: 'Stock máximo alcanzado.', confirmButtonColor: '#0ea5e9' });
+          else alert('Stock máximo alcanzado.');
+          return;
+      }
+      
+      carrito[index].precioBase = Number(document.getElementById('edit-item-precio-base').value.replace(/\D/g, '')) || 0;
+      carrito[index].precioFinal = Number(document.getElementById('edit-item-precio-final').value.replace(/\D/g, '')) || 0;
+      carrito[index].descuento = Number(document.getElementById('edit-item-descuento').value) || 0;
+      carrito[index].cantidad = nuevaCant;
+      carrito[index].observacion = document.getElementById('edit-item-observacion').value;
+      
+      window.cerrarModalEditarItem(); actualizarCarritoHTML();
     }
-    
-    carrito[index].precioBase = Number(document.getElementById('edit-item-precio-base').value.replace(/\D/g, '')) || 0;
-    carrito[index].precioFinal = Number(document.getElementById('edit-item-precio-final').value.replace(/\D/g, '')) || 0;
-    carrito[index].descuento = Number(document.getElementById('edit-item-descuento').value) || 0;
-    carrito[index].cantidad = nuevaCant;
-    carrito[index].observacion = document.getElementById('edit-item-observacion').value;
-    
-    cerrarModalEditarItem(); actualizarCarritoHTML();
-  }
-});
+  });
+}
 
 window.insertarObs = function(texto) { 
   document.getElementById('pago-observaciones').value = texto; 
@@ -655,12 +691,16 @@ window.insertarObs = function(texto) {
 window.toggleCreditFields = function() {
   const metodoSelect = document.getElementById('metodo-pago-venta');
   const creditSection = document.getElementById('credit-section');
+  if (!metodoSelect || !creditSection) return;
   if (metodoSelect.value === 'Plataforma (Crédito)') creditSection.classList.add('active');
   else { creditSection.classList.remove('active'); document.getElementById('cuota-inicial').value = ''; document.getElementById('abono-plataforma').value = ''; }
 }
 
 const camposCredito = ['cuota-inicial', 'abono-plataforma'];
-camposCredito.forEach(id => { document.getElementById(id).addEventListener('input', function() { let val = this.value.replace(/\D/g, ''); if(val) this.value = new Intl.NumberFormat('es-CO').format(val); }); });
+camposCredito.forEach(id => {
+  const el = document.getElementById(id);
+  if (el) el.addEventListener('input', function() { let val = this.value.replace(/\D/g, ''); if(val) this.value = new Intl.NumberFormat('es-CO').format(val); }); 
+});
 
 window.abrirModalPago = function() {
   if (carrito.length === 0) return;
@@ -697,7 +737,11 @@ function calcularCambio() {
     campoCambio.textContent = `Falta: ${formatearMoneda(totalGlobalVenta - recibido)}`; campoCambio.style.color = '#e53935';
   }
 }
-document.getElementById('pago-efectivo-recibido').addEventListener('input', function() { let val = this.value.replace(/\D/g, ''); if(val) { this.value = new Intl.NumberFormat('es-CO').format(val); calcularCambio(); } else { document.getElementById('pago-cambio-texto').textContent = ''; } });
+
+const pagoEfectivoRecibido = document.getElementById('pago-efectivo-recibido');
+if (pagoEfectivoRecibido) {
+  pagoEfectivoRecibido.addEventListener('input', function() { let val = this.value.replace(/\D/g, ''); if(val) { this.value = new Intl.NumberFormat('es-CO').format(val); calcularCambio(); } else { document.getElementById('pago-cambio-texto').textContent = ''; } });
+}
 
 function convertirTitulo(str) {
   if (!str) return '';
@@ -825,7 +869,7 @@ window.procesarCobro = async function() {
     guardarVentaOffline(registroVenta, carrito);
   }
 
-  vaciarCarrito(); cerrarModalPago();
+  window.vaciarCarrito(); window.cerrarModalPago();
   document.getElementById('cuota-inicial').value = ''; document.getElementById('abono-plataforma').value = '';
 }
 
@@ -833,15 +877,19 @@ function guardarVentaOffline(venta, carritoActual) {
   let cola = JSON.parse(localStorage.getItem('pos_ventas_offline') || '[]');
   cola.push({ venta, carritoActual });
   localStorage.setItem('pos_ventas_offline', JSON.stringify(cola));
-  Swal.fire({
-    icon: 'warning',
-    title: 'Sin conexión',
-    text: 'Venta guardada localmente. Se sincronizará automáticamente cuando vuelva el internet.',
-    confirmButtonColor: '#f59e0b'
-  });
+  if (window.Swal) {
+    Swal.fire({
+      icon: 'warning',
+      title: 'Sin conexión',
+      text: 'Venta guardada localmente. Se sincronizará automáticamente cuando vuelva el internet.',
+      confirmButtonColor: '#f59e0b'
+    });
+  } else {
+    alert('Venta guardada localmente. Se sincronizará cuando vuelva el internet.');
+  }
 }
 
-async function sincronizarVentasOffline() {
+window.sincronizarVentasOffline = async function() {
   let cola = JSON.parse(localStorage.getItem('pos_ventas_offline') || '[]');
   if(cola.length === 0) return;
 
@@ -858,32 +906,40 @@ async function sincronizarVentasOffline() {
   });
   
   localStorage.removeItem('pos_ventas_offline');
-  Swal.fire({
-    icon: 'success',
-    title: '¡Sincronización Completa!',
-    text: 'Las ventas sin conexión se han sincronizado con el servidor.',
-    toast: true,
-    position: 'top-end',
-    showConfirmButton: false,
-    timer: 3000
-  });
+  if (window.Swal) {
+    Swal.fire({
+      icon: 'success',
+      title: '¡Sincronización Completa!',
+      text: 'Las ventas sin conexión se han sincronizado con el servidor.',
+      toast: true,
+      position: 'top-end',
+      showConfirmButton: false,
+      timer: 3000
+    });
+  }
 }
 
 window.cerrarSesion = function(e) { 
   if(e) e.preventDefault(); 
   
-  Swal.fire({
-    title: '¿Cerrar sesión?',
-    text: "Tendrás que volver a ingresar tus credenciales.",
-    icon: 'question',
-    showCancelButton: true,
-    confirmButtonColor: '#ef4444',
-    cancelButtonColor: '#64748b',
-    confirmButtonText: 'Sí, salir',
-    cancelButtonText: 'Cancelar'
-  }).then((result) => {
-    if (result.isConfirmed) {
+  if (window.Swal) {
+    Swal.fire({
+      title: '¿Cerrar sesión?',
+      text: "Tendrás que volver a ingresar tus credenciales.",
+      icon: 'question',
+      showCancelButton: true,
+      confirmButtonColor: '#ef4444',
+      cancelButtonColor: '#64748b',
+      confirmButtonText: 'Sí, salir',
+      cancelButtonText: 'Cancelar'
+    }).then((result) => {
+      if (result.isConfirmed) {
+        signOut(auth).then(() => window.location.replace('/'));
+      }
+    });
+  } else {
+    if(confirm('¿Seguro que deseas cerrar sesión?')) {
       signOut(auth).then(() => window.location.replace('/'));
     }
-  });
+  }
 }
