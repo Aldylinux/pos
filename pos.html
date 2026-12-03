@@ -7,9 +7,17 @@
   
   <link rel="manifest" href="manifest.json">
   <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=11.0">
+  <link rel="stylesheet" href="style.css?v=13.0">
 </head>
 <body>
+
+  <!-- HERRAMIENTA FLOTANTE DE DESARROLLADOR (No daña el diseño) -->
+  <div style="position: fixed; bottom: 20px; left: 95px; z-index: 9999; display: flex; flex-direction: column; gap: 8px; background: rgba(15, 23, 42, 0.9); padding: 12px; border-radius: 8px; border: 1px solid #334155; box-shadow: 0 10px 25px rgba(0,0,0,0.3);">
+    <span style="color: #94a3b8; font-size: 10px; text-align: center; margin-bottom: 2px; font-weight: bold; letter-spacing: 1px;">TEST LICENCIA</span>
+    <button onclick="window.simularLicencia(0)" style="background: #e53935; color: white; border: none; font-size: 11px; padding: 8px 15px; cursor: pointer; border-radius: 4px; font-weight: bold; transition: 0.2s;">0 Días (Bloquear)</button>
+    <button onclick="window.simularLicencia(1)" style="background: #f59e0b; color: white; border: none; font-size: 11px; padding: 8px 15px; cursor: pointer; border-radius: 4px; font-weight: bold; transition: 0.2s;">1 Día (Aviso)</button>
+    <button onclick="window.simularLicencia(30)" style="background: #10b981; color: white; border: none; font-size: 11px; padding: 8px 15px; cursor: pointer; border-radius: 4px; font-weight: bold; transition: 0.2s;">30 Días (Pagar)</button>
+  </div>
 
   <!-- Barra Superior Global -->
   <header class="global-header">
@@ -61,12 +69,6 @@
     
     <!-- Fondo oscuro para cuando se abre el carrito en celular -->
     <div class="cart-overlay" id="cart-overlay" onclick="window.toggleCartPanel()"></div>
-    <!-- BOTONES SECRETOS DE TEST (Bórralos cuando vayas a vender el sistema) -->
-      <div style="display: flex; flex-direction: column; gap: 5px; margin-top: auto; margin-bottom: 10px; width: 100%; padding: 0 5px;">
-        <button onclick="window.simularLicencia(0)" style="background: #e53935; color: white; border: none; font-size: 8px; padding: 5px; cursor: pointer; border-radius: 4px;" title="Vencer Licencia">0 Días</button>
-        <button onclick="window.simularLicencia(1)" style="background: #f59e0b; color: white; border: none; font-size: 8px; padding: 5px; cursor: pointer; border-radius: 4px;" title="Aviso Preventivo">1 Día</button>
-        <button onclick="window.simularLicencia(30)" style="background: #10b981; color: white; border: none; font-size: 8px; padding: 5px; cursor: pointer; border-radius: 4px;" title="Pagar Mensualidad">30 Días</button>
-      </div>
 
     <aside class="sidebar">
       <div class="logo-pos">
@@ -76,14 +78,6 @@
       <a href="pos" class="nav-link"><i class="fas fa-th-large active" title="Punto de Venta"></i></a>
       <a href="inventario" class="nav-link"><i class="fas fa-box" title="Inventario"></i></a>
       <a href="historial" class="nav-link"><i class="fas fa-file-invoice" title="Historial"></i></a>
-      
-      <!-- BOTONES SECRETOS DE TEST (AQUÍ ADENTRO DE LA SIDEBAR) -->
-      <div style="display: flex; flex-direction: column; gap: 5px; margin-top: auto; margin-bottom: 10px; width: 100%; padding: 0 5px;">
-        <button onclick="window.simularLicencia(0)" style="background: #e53935; color: white; border: none; font-size: 8px; padding: 5px; cursor: pointer; border-radius: 4px;" title="Vencer Licencia">0 Días</button>
-        <button onclick="window.simularLicencia(1)" style="background: #f59e0b; color: white; border: none; font-size: 8px; padding: 5px; cursor: pointer; border-radius: 4px;" title="Aviso Preventivo">1 Día</button>
-        <button onclick="window.simularLicencia(30)" style="background: #10b981; color: white; border: none; font-size: 8px; padding: 5px; cursor: pointer; border-radius: 4px;" title="Pagar Mensualidad">30 Días</button>
-      </div>
-
       <div class="theme-switch" onclick="window.toggleTheme()" title="Cambiar tema">
         <i class="fas fa-moon" id="theme-icon"></i>
       </div>
@@ -491,6 +485,6 @@
     }
   </script>
 
-  <script type="module" src="app.js?v=12.0"></script>
+  <script type="module" src="app.js?v=13.0"></script>
 </body>
 </html>
