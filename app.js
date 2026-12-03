@@ -45,8 +45,8 @@ setPersistence(auth, browserLocalPersistence).then(() => {
       cargarPerfilYProductos(); 
       cargarClientes();
     } else {
-      if (!initialLoad) window.location.replace('index.html');
-      else setTimeout(() => { if(!auth.currentUser) window.location.replace('index.html'); }, 1000);
+      if (!initialLoad) window.location.replace('/');
+      else setTimeout(() => { if(!auth.currentUser) window.location.replace('/'); }, 1000);
     }
   });
 }).catch(console.error);
@@ -479,6 +479,7 @@ function calcularCambio() {
 }
 document.getElementById('pago-efectivo-recibido').addEventListener('input', function() { let val = this.value.replace(/\D/g, ''); if(val) { this.value = new Intl.NumberFormat('es-CO').format(val); calcularCambio(); } else { document.getElementById('pago-cambio-texto').textContent = ''; } });
 
+// ======================== PROCESAR COBRO Y GENERAR TIRILLA 80mm ========================
 async function procesarCobro() {
   const metodoPago = document.getElementById('metodo-pago-venta').value;
   const clienteFinal = document.getElementById('cliente-venta').value;
@@ -502,7 +503,7 @@ async function procesarCobro() {
     if(prodRef) prodRef.stock -= item.cantidad;
 
     const obsImpresion = item.observacion ? `<br><span style="font-size:9px; color:#555;">${item.observacion}</span>` : '';
-    htmlItems += `<tr><td style="padding: 3px 0;">${item.cantidad}x ${item.nombre} ${obsImpresion}</td><td style="text-align: right; padding: 3px 0; vertical-align: top;">${formatearMoneda(subtotal)}</td></tr>`;
+    htmlItems += `<tr><td style="padding: 3px 0; vertical-align: top;">${item.cantidad}x</td><td style="padding: 3px 0; padding-left: 3px;">${item.nombre} ${obsImpresion}</td><td style="text-align: right; padding: 3px 0; vertical-align: top;">${formatearMoneda(subtotal)}</td></tr>`;
   });
 
   localStorage.setItem('pos_inventario', JSON.stringify(productosReales));
@@ -518,27 +519,64 @@ async function procesarCobro() {
   if (metodoPago === 'Plataforma (Crédito)') {
       infoCreditoTicket = `<div style="font-size: 11px; margin-top: 10px; border-top: 1px dashed #000; padding-top: 5px;"><strong>Detalle del Crédito:</strong><br>Cuota Inicial: ${formatearMoneda(cuotaInicial)}<br>Saldo Pendiente: ${formatearMoneda(totalGlobalVenta - cuotaInicial)}</div>`;
   }
-  const obsTicket = observaciones ? `<div style="font-size: 11px; margin-top: 5px; font-style: italic;">Obs: ${observaciones}</div>` : '';
+  
+  const obsTicket = observaciones ? `
+    <div style="font-size: 11px; margin-top: 10px; border-top: 1px dashed #000; border-bottom: 1px dashed #000; padding: 5px 0;">
+      <strong>Observaciones:</strong><br>
+      <span style="font-style: italic;">${observaciones}</span>
+    </div>` : '';
 
-  const contenidoTiquete = `
-    <div style="font-family: monospace; width: 58mm; padding: 2mm; color: #000;">
-      <div style="text-align: center;">
-        <h2 style="margin:0; font-size: 16px;">${comercioActivo.nombre}</h2>
-        <p style="margin: 4px 0; font-size: 11px;">Prop: ${comercioActivo.propietario}<br>NIT/CC: ${comercioActivo.nit}<br>${comercioActivo.direccion}<br>Tel: ${comercioActivo.telefono}</p>
-        <p style="margin: 10px 0; border-top: 1px dashed #000; border-bottom: 1px dashed #000; padding: 5px 0;"><strong>COMPROBANTE INTERNO DE VENTA</strong><br>No. ${comprobanteCompleto}<br>Fecha: ${fechaCompleta}<br>Cajero: ${vendedor}</p>
+  const nombreClienteCorto = clienteFinal.split(' (')[0];
+  const firmasTicket = `
+    <div style="display: flex; justify-content: space-between; margin-top: 40px; font-size: 10px; text-align: center;">
+      <div style="width: 45%;">
+        <div style="font-family: 'Great Vibes', cursive; font-size: 26px; line-height: 1; transform: rotate(-5deg); min-height: 30px;">${vendedor}</div>
+        <div style="border-top: 1px solid #000; padding-top: 3px;">Firma Vendedor</div>
       </div>
-      <div style="font-size: 11px; margin-bottom: 10px;"><strong>Cliente:</strong> ${clienteFinal}<br><strong>Forma de pago:</strong> ${metodoPago}</div>
-      <table style="width: 100%; font-size: 11px; text-align: left; border-collapse: collapse;">${htmlItems}</table>
-      <p style="margin: 10px 0; border-top: 1px dashed #000; padding-top: 5px; font-size: 14px; text-align: right;"><strong>TOTAL: ${formatearMoneda(totalGlobalVenta)}</strong></p>
-      ${infoCreditoTicket} ${obsTicket}
-      <p style="font-size: 9px; margin-top: 15px; text-align: center; line-height: 1.2;">${comercioActivo.leyenda}<br><br>* Documento Soporte en adquisiciones a sujetos no obligados a expedir factura *</p>
+      <div style="width: 45%;">
+        <div style="font-family: 'Great Vibes', cursive; font-size: 26px; line-height: 1; transform: rotate(-5deg); min-height: 30px;">${nombreClienteCorto}</div>
+        <div style="border-top: 1px solid #000; padding-top: 3px;">Firma Cliente</div>
+      </div>
     </div>
   `;
 
+  // Plantilla de la Tirilla de 80mm con fuente realista (Great Vibes)
+  const contenidoTiquete = `
+    <!DOCTYPE html>
+    <html lang="es">
+    <head>
+      <meta charset="UTF-8">
+      <title>Tirilla ${comprobanteCompleto}</title>
+      <style>
+        @import url('https://fonts.googleapis.com/css2?family=Great+Vibes&display=swap');
+        body { margin: 0; padding: 0; display: flex; justify-content: center; background: #fff; }
+        .ticket { font-family: 'Courier New', Courier, monospace; width: 72mm; padding: 2mm; color: #000; }
+      </style>
+    </head>
+    <body>
+      <div class="ticket">
+        <div style="text-align: center;">
+          <h2 style="margin:0; font-size: 16px;">${comercioActivo.nombre}</h2>
+          <p style="margin: 4px 0; font-size: 11px;">Prop: ${comercioActivo.propietario}<br>NIT/CC: ${comercioActivo.nit}<br>${comercioActivo.direccion}<br>Tel: ${comercioActivo.telefono}</p>
+          <p style="margin: 10px 0; border-top: 1px dashed #000; border-bottom: 1px dashed #000; padding: 5px 0;"><strong>COMPROBANTE DE VENTA</strong><br>No. ${comprobanteCompleto}<br>Fecha: ${fechaCompleta}<br>Cajero: ${vendedor}</p>
+        </div>
+        <div style="font-size: 11px; margin-bottom: 10px;"><strong>Cliente:</strong> ${clienteFinal.split(' (')[0]}<br><strong>Pago:</strong> ${metodoPago}</div>
+        <table style="width: 100%; font-size: 11px; text-align: left; border-collapse: collapse;">${htmlItems}</table>
+        <p style="margin: 10px 0; border-top: 1px dashed #000; padding-top: 5px; font-size: 14px; text-align: right;"><strong>TOTAL: ${formatearMoneda(totalGlobalVenta)}</strong></p>
+        ${infoCreditoTicket} 
+        ${obsTicket}
+        ${firmasTicket}
+        <p style="font-size: 9px; margin-top: 25px; text-align: center; line-height: 1.2;">${comercioActivo.leyenda}<br><br>* Documento Soporte en adquisiciones a sujetos no obligados a expedir factura *</p>
+      </div>
+    </body>
+    </html>
+  `;
+
+  // Imprime automáticamente la de 80mm
   const ventanaImpresion = window.open('', '_blank', 'width=300,height=500');
   ventanaImpresion.document.write(contenidoTiquete);
   ventanaImpresion.document.close();
-  setTimeout(() => { ventanaImpresion.print(); ventanaImpresion.close(); }, 500);
+  setTimeout(() => { ventanaImpresion.print(); ventanaImpresion.close(); }, 800);
 
   const registroVenta = {
     comprobante: comprobanteCompleto, fecha_hora: fechaCompleta, fecha_filtro: fechaFiltro, cliente: clienteFinal,

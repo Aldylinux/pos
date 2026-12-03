@@ -154,7 +154,7 @@ window.cerrarModalCompartir = function() {
   ventaActivaParaCompartir = null;
 }
 
-// ================= FUNCIÓN MAESTRA: CREAR EL HTML DE LA FACTURA DIGITAL =================
+// ================= 2. GENERADOR DE FACTURA DIGITAL =================
 function construirHTMLFacturaPDF(venta) {
   const negocio = comercioActivoParaPDF;
   
@@ -189,15 +189,18 @@ function construirHTMLFacturaPDF(venta) {
     `;
   }
 
-  // --- NUEVO: Cuadro de observaciones generales en la parte izquierda ---
+  // --- Cuadro de observaciones generales en la parte izquierda ---
   let cuadroObservaciones = '';
   if (venta.observaciones && venta.observaciones.trim() !== '') {
     cuadroObservaciones = `
-      <div style="background: #fff7ed; border: 1px dashed #fdba74; padding: 15px; border-radius: 8px; min-width: 250px; max-width: 350px;">
+      <div style="background: #fff7ed; border: 1px dashed #fdba74; padding: 15px; border-radius: 8px; width: 350px;">
         <p style="margin: 0 0 5px 0; font-size: 12px; color: #ea580c; font-weight: bold;">OBSERVACIONES / GARANTÍA:</p>
         <p style="margin: 0; font-size: 13px; color: #431407; font-style: italic;">${venta.observaciones}</p>
       </div>
     `;
+  } else {
+    // Si no hay observaciones, dejamos el espacio en blanco para mantener la estructura
+    cuadroObservaciones = `<div style="width: 350px;"></div>`;
   }
 
   const htmlFactura = `
@@ -207,15 +210,14 @@ function construirHTMLFacturaPDF(venta) {
       <meta charset="UTF-8">
       <title>Factura ${venta.comprobante}</title>
       <style>
+        @import url('https://fonts.googleapis.com/css2?family=Great+Vibes&display=swap');
         body { font-family: 'Segoe UI', Arial, sans-serif; background: #f9fafb; padding: 20px; }
         .factura-container { max-width: 800px; margin: 0 auto; background: #ffffff; padding: 40px; box-shadow: 0 10px 30px rgba(0,0,0,0.1); border-radius: 8px; }
         @media print {
           body { background: #ffffff; padding: 0; }
           .factura-container { box-shadow: none; padding: 0; max-width: 100%; }
         }
-        /* Importamos fuente cursiva para las firmas */
-        @import url('https://fonts.googleapis.com/css2?family=Dancing+Script:wght@700&display=swap');
-        .firma-texto { font-family: 'Dancing Script', cursive; font-size: 28px; color: #1e293b; padding-bottom: 5px; }
+        .firma-texto { font-family: 'Great Vibes', cursive; font-size: 38px; color: #1e293b; padding-bottom: 5px; transform: rotate(-5deg); min-height: 45px; display: flex; align-items: flex-end; justify-content: center; }
       </style>
     </head>
     <body>
@@ -279,9 +281,7 @@ function construirHTMLFacturaPDF(venta) {
         <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 40px;">
           
           <!-- Cuadro Izquierdo (Observaciones) -->
-          <div>
-             ${cuadroObservaciones}
-          </div>
+          ${cuadroObservaciones}
 
           <!-- Cuadro Derecho (Totales) -->
           <div style="text-align: right; background: #f8fafc; padding: 20px; border-radius: 8px; border: 1px solid #e2e8f0; min-width: 250px;">
@@ -296,16 +296,16 @@ function construirHTMLFacturaPDF(venta) {
           
           <div style="display: flex; justify-content: space-around; margin-top: 50px;">
             <div style="width: 200px; text-align: center;">
-              <div class="firma-texto">${venta.vendedor.toLowerCase()}</div>
+              <div class="firma-texto">${venta.vendedor}</div>
               <div style="border-top: 1px solid #333; padding-top: 5px;">
-                <strong>Firma Vendedor</strong><br>${venta.vendedor}
+                <strong>Firma Vendedor</strong><br>${venta.vendedor.toUpperCase()}
               </div>
             </div>
             
             <div style="width: 200px; text-align: center;">
-              <div class="firma-texto">${clienteNombre.toLowerCase()}</div>
+              <div class="firma-texto">${clienteNombre}</div>
               <div style="border-top: 1px solid #333; padding-top: 5px;">
-                <strong>Firma Cliente</strong><br>${clienteNombre}
+                <strong>Firma Cliente</strong><br>${clienteNombre.toUpperCase()}
               </div>
             </div>
           </div>
@@ -325,18 +325,16 @@ window.generarFacturaDigital = function() {
   const htmlFactura = construirHTMLFacturaPDF(ventaActivaParaCompartir);
   cerrarModalCompartir();
   
-  // Abre una ventana nueva lista para Imprimir/Guardar como PDF
   const ventanaPDF = window.open('', '_blank');
   ventanaPDF.document.write(htmlFactura);
   ventanaPDF.document.close();
   
-  // Imprimir automáticamente
   setTimeout(() => {
     ventanaPDF.print();
   }, 800);
 }
 
-// ================= 3. ENVIAR FACTURA (PDF DIRECTO POR WHATSAPP/CORREO) =================
+// ================= 3. ENVIAR WHATSAPP (CON PDF ADJUNTO EN MÓVIL) =================
 window.enviarWhatsApp = async function() {
   if(!ventaActivaParaCompartir) return;
   
@@ -347,7 +345,6 @@ window.enviarWhatsApp = async function() {
   // Si estamos en un celular que soporte compartir archivos
   if (navigator.share) {
     try {
-      // 1. Crear un pequeño iframe oculto para "dibujar" la factura
       const iframe = document.createElement('iframe');
       iframe.style.display = 'none';
       document.body.appendChild(iframe);
@@ -356,20 +353,18 @@ window.enviarWhatsApp = async function() {
       iframe.contentWindow.document.write(htmlFactura);
       iframe.contentWindow.document.close();
 
-      // 2. Aquí alertamos al usuario que imprima en PDF para compartir
-      alert("Tu celular no permite crear PDFs directamente desde la web, pero es súper fácil enviarlo:\n\n1. En la siguiente pantalla, elige 'Guardar como PDF' o 'Imprimir'.\n2. Guárdalo y compártelo por WhatsApp al cliente.");
+      alert("Para enviar el PDF por WhatsApp:\n\n1. El sistema abrirá la vista de impresión.\n2. Arriba selecciona 'Guardar como PDF' (Save as PDF).\n3. Guárdalo y luego envíaselo al cliente por WhatsApp.");
       
       setTimeout(() => {
         iframe.contentWindow.print();
         setTimeout(() => document.body.removeChild(iframe), 1000);
-      }, 500);
+      }, 800);
       
     } catch (error) {
       console.log('Error al intentar compartir:', error);
       enviarResumenTexto(venta);
     }
   } else {
-    // Si está en PC, enviamos el resumen bonito por chat web
     enviarResumenTexto(venta);
   }
 }
