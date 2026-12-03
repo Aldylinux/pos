@@ -7,7 +7,7 @@
   
   <link rel="manifest" href="manifest.json">
   <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=2.0">
+  <link rel="stylesheet" href="style.css?v=11.0">
 </head>
 <body>
 
@@ -348,6 +348,39 @@
     </div>
   </div>
 
+  <!-- NUEVO MODAL: ESCUDO DE LICENCIAS (SAAS) -->
+  <div class="licencia-overlay" id="modal-licencia">
+    <div class="licencia-modal">
+      <button class="btn-cerrar-licencia" id="btn-cerrar-licencia" onclick="cerrarModalLicencia()">&times;</button>
+      
+      <div class="licencia-header">
+        <i class="fas fa-crown" style="font-size: 45px; color: #fbbf24; margin-bottom: 15px;"></i>
+        <h2 id="licencia-titulo">Licencia del Sistema</h2>
+        <p id="licencia-mensaje" style="font-size: 14px; color: var(--text-muted);">...</p>
+      </div>
+
+      <div class="licencia-stats">
+        <div class="stat-item">
+          <h4 id="lic-stat-prods">0</h4>
+          <p>Productos</p>
+        </div>
+        <div class="stat-item">
+          <h4 id="lic-stat-ventas">0</h4>
+          <p>Ventas</p>
+        </div>
+      </div>
+
+      <div id="licencia-accion-caja"></div>
+
+      <div id="licencia-soporte-caja">
+        <div class="countdown-caja" id="licencia-countdown" style="display: none;">03:00</div>
+        <button class="btn-soporte-licencia" id="btn-soporte-licencia" onclick="contactarSoporteLicencia()">
+          <i class="fab fa-whatsapp" style="font-size: 22px;"></i> Informar Pago al Soporte
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- SCRIPT GLOBAL UNIFICADO CON INSTALADOR PWA Y MENÚ MÓVIL -->
   <script>
     const savedTheme = localStorage.getItem('theme') || 'light';
@@ -444,6 +477,6 @@
     }
   </script>
 
-  <script type="module" src="app.js?v=2.0"></script>
+  <script type="module" src="app.js?v=11.0"></script>
 </body>
 </html>

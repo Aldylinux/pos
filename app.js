@@ -91,6 +91,9 @@ function cargarPerfilYProductos() {
       const nombreGlobalSpan = document.getElementById('global-nombre-negocio');
       if (nombreGlobalSpan) nombreGlobalSpan.textContent = comercioActivo.nombre;
       cargarVendedoresLocales();
+      
+      // AL INICIAR, VERIFICAMOS LA LICENCIA CON LA HORA REAL DE INTERNET
+      verificarLicencia(data.perfil);
     }
   });
 
@@ -106,6 +109,162 @@ function cargarPerfilYProductos() {
     }
     renderizarProductos();
   });
+}
+
+// ======================== MOTOR DE LICENCIAS (SAAS) ========================
+let cuentaRegresivaInterval;
+
+function verificarLicencia(perfilDatos) {
+  // Conectar con el reloj oficial de Firebase para evitar trampas en Windows/Android
+  const offsetRef = ref(db, ".info/serverTimeOffset");
+  get(offsetRef).then(snap => {
+     const offset = snap.val() || 0;
+     const serverTime = new Date().getTime() + offset;
+     
+     // Leemos la licencia (usando onValue para que el desbloqueo sea instantáneo si pagó)
+     const licenciaRef = ref(db, `negocios/${currentUID}/licencia`);
+     onValue(licenciaRef, (licSnap) => { 
+        const licencia = licSnap.val();
+        
+        // Buscamos cuántos productos y ventas tiene para mostrarlo en el aviso
+        get(ref(db, `negocios/${currentUID}/inventario`)).then(invSnap => {
+            const numProductos = invSnap.exists() ? Object.keys(invSnap.val()).length : 0;
+            get(ref(db, `negocios/${currentUID}/historial`)).then(histSnap => {
+                const numVentas = histSnap.exists() ? Object.keys(histSnap.val()).length : 0;
+                procesarEstadoLicencia(licencia, serverTime, numProductos, numVentas, perfilDatos);
+            });
+        });
+     });
+  });
+}
+
+function procesarEstadoLicencia(licencia, serverTime, numProductos, numVentas, perfilDatos) {
+  const modal = document.getElementById('modal-licencia');
+  const titulo = document.getElementById('licencia-titulo');
+  const mensaje = document.getElementById('licencia-mensaje');
+  const cajaAccion = document.getElementById('licencia-accion-caja');
+  const btnCerrar = document.getElementById('btn-cerrar-licencia');
+  const countdownCaja = document.getElementById('licencia-countdown');
+  const btnSoporte = document.getElementById('btn-soporte-licencia');
+  
+  if(document.getElementById('lic-stat-prods')) document.getElementById('lic-stat-prods').textContent = numProductos;
+  if(document.getElementById('lic-stat-ventas')) document.getElementById('lic-stat-ventas').textContent = numVentas;
+
+  // 1. SIN LICENCIA (CLIENTE TOTALMENTE NUEVO)
+  if (!licencia) {
+      titulo.textContent = "¡Bienvenido a Premium POS!";
+      titulo.style.color = "#10b981";
+      mensaje.textContent = `Hola ${perfilDatos.propietario.split(' ')[0]}, activa tu día de prueba gratuito para empezar a facturar y controlar tu negocio.`;
+      btnCerrar.style.display = 'none';
+      countdownCaja.style.display = 'none';
+      btnSoporte.style.display = 'none';
+      
+      cajaAccion.innerHTML = `
+          <button onclick="activarPrueba()" style="padding: 15px; background: #0ea5e9; color: white; border: none; border-radius: 8px; width: 100%; font-size: 16px; font-weight: bold; cursor: pointer; transition: 0.2s; box-shadow: 0 4px 10px rgba(14, 165, 233, 0.3);">
+              Activar 24 Horas de Prueba
+          </button>
+      `;
+      modal.style.display = 'flex';
+      return;
+  }
+
+  const tiempoRestante = licencia.fecha_vencimiento - serverTime;
+  const diasRestantes = tiempoRestante / (1000 * 60 * 60 * 24);
+
+  // Si le quedan más de 1 día y medio, lo dejamos trabajar tranquilo
+  if (diasRestantes > 1.5) {
+      modal.style.display = 'none';
+      return;
+  }
+
+  // 2. LICENCIA VENCIDA (BLOQUEO TOTAL CERO TRAMPAS)
+  if (diasRestantes <= 0) {
+      titulo.textContent = "Licencia Expirada";
+      titulo.style.color = "#e53935";
+      mensaje.innerHTML = `Has registrado <strong>${numProductos} productos</strong> en tu inventario. Por favor realiza el pago de tu mensualidad para reactivar el sistema al instante y seguir llevando el control total.`;
+      btnCerrar.style.display = 'none'; // El usuario no puede cerrar la ventana
+      
+      cajaAccion.innerHTML = `
+          <div class="qr-caja">
+              <img src="qr-nequi.png" alt="QR Nequi" onerror="this.src='https://i.postimg.cc/tCQV8XzR/qr-nequi.png'">
+          </div>
+          <p style="font-size: 14px; font-weight: bold; color: #333; margin:0;">Nequi Negocios: 302 736 4763</p>
+          <p style="font-size: 18px; font-weight: bold; color: #e53935; margin-top:5px;">Valor: $20.000</p>
+      `;
+      modal.style.display = 'flex';
+      iniciarCuentaRegresivaSoporte();
+      return;
+  }
+
+  // 3. AVISO PREVENTIVO (FALTA 1 DÍA PARA EL CORTE)
+  if (diasRestantes > 0 && diasRestantes <= 1.5) {
+      titulo.textContent = "¡Renovación Próxima!";
+      titulo.style.color = "#f59e0b";
+      mensaje.innerHTML = `Has registrado <strong>${numProductos} productos</strong>. Tu licencia vence mañana. Realiza tu pago para no interrumpir tu servicio comercial.`;
+      btnCerrar.style.display = 'block'; // Sí puede cerrarla para seguir vendiendo hoy
+      countdownCaja.style.display = 'none';
+      btnSoporte.style.display = 'none';
+      
+      cajaAccion.innerHTML = `
+          <div class="qr-caja" style="padding: 5px; margin-bottom: 5px;">
+              <img src="qr-nequi.png" alt="QR Nequi" style="width: 100px; height: 100px;" onerror="this.src='https://i.postimg.cc/tCQV8XzR/qr-nequi.png'">
+          </div>
+          <p style="font-size: 12px; font-weight: bold; color: #333; margin:0;">Nequi: 302 736 4763</p>
+      `;
+      modal.style.display = 'flex';
+  }
+}
+
+window.activarPrueba = function() {
+  const offsetRef = ref(db, ".info/serverTimeOffset");
+  get(offsetRef).then(snap => {
+     const offset = snap.val() || 0;
+     const serverTime = new Date().getTime() + offset;
+     const unDiaMilisegundos = 24 * 60 * 60 * 1000;
+     
+     set(ref(db, `negocios/${currentUID}/licencia`), {
+         estado: 'prueba',
+         fecha_vencimiento: serverTime + unDiaMilisegundos,
+         valor_mensualidad: 20000
+     }).then(() => {
+         document.getElementById('modal-licencia').style.display = 'none';
+         alert("¡Tu día de prueba ha comenzado! Registra tus productos y haz tu primera venta.");
+     });
+  });
+}
+
+window.cerrarModalLicencia = function() {
+   document.getElementById('modal-licencia').style.display = 'none';
+}
+
+function iniciarCuentaRegresivaSoporte() {
+   const countdownCaja = document.getElementById('licencia-countdown');
+   const btnSoporte = document.getElementById('btn-soporte-licencia');
+   countdownCaja.style.display = 'block';
+   btnSoporte.style.display = 'none';
+   
+   let tiempo = 180; // 3 minutos exactamente
+   
+   clearInterval(cuentaRegresivaInterval);
+   cuentaRegresivaInterval = setInterval(() => {
+       tiempo--;
+       const minutos = Math.floor(tiempo / 60).toString().padStart(2, '0');
+       const segundos = (tiempo % 60).toString().padStart(2, '0');
+       countdownCaja.textContent = `Soporte en ${minutos}:${segundos}`;
+       
+       if (tiempo <= 0) {
+           clearInterval(cuentaRegresivaInterval);
+           countdownCaja.style.display = 'none';
+           btnSoporte.style.display = 'flex'; // Muestra el botón de Whatsapp
+       }
+   }, 1000);
+}
+
+window.contactarSoporteLicencia = function() {
+   const nombreNegocio = document.getElementById('global-nombre-negocio').textContent || 'Mi Negocio';
+   const texto = `Hola Soporte (Aldibier), mi negocio es *${nombreNegocio}*. Ya realicé el pago de mi licencia mensual de $20.000 para que me activen el sistema por favor.`;
+   // Chat directo a tu número
+   window.open(`https://api.whatsapp.com/send?phone=573027364763&text=${encodeURIComponent(texto)}`, '_blank');
 }
 
 function cargarVendedoresLocales() {
@@ -479,6 +638,11 @@ function calcularCambio() {
 }
 document.getElementById('pago-efectivo-recibido').addEventListener('input', function() { let val = this.value.replace(/\D/g, ''); if(val) { this.value = new Intl.NumberFormat('es-CO').format(val); calcularCambio(); } else { document.getElementById('pago-cambio-texto').textContent = ''; } });
 
+function convertirTitulo(str) {
+  if (!str) return '';
+  return str.toLowerCase().split(' ').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
+}
+
 // ======================== PROCESAR COBRO Y GENERAR TIRILLA 80mm ========================
 async function procesarCobro() {
   const metodoPago = document.getElementById('metodo-pago-venta').value;
@@ -526,21 +690,17 @@ async function procesarCobro() {
       <span style="font-style: italic;">${observaciones}</span>
     </div>` : '';
 
-  // MAGIA APLICADA: Forzamos texto en minúsculas y usamos text-transform en CSS
-  // Esto soluciona de raíz el problema de las firmas gigantes
-  const vendedorMinusculas = vendedor.toLowerCase();
-  const clienteMinusculas = clienteFinal.split(' (')[0].toLowerCase();
+  const firmaVendedor = convertirTitulo(vendedor);
+  const firmaCliente = convertirTitulo(clienteFinal.split(' (')[0]);
   
   const firmasTicket = `
     <div style="display: flex; justify-content: space-between; margin-top: 40px; font-size: 10px; text-align: center;">
       <div style="width: 45%;">
-        <!-- Firma vendedor en tamaño 20px, forzada a minúsculas y capitalizada con CSS -->
-        <div style="font-family: 'Great Vibes', cursive; font-size: 20px; line-height: 1; transform: rotate(-5deg); min-height: 25px; display: flex; align-items: flex-end; justify-content: center; text-transform: capitalize;">${vendedorMinusculas}</div>
+        <div style="font-family: 'Great Vibes', cursive; font-size: 20px; line-height: 1; transform: rotate(-5deg); min-height: 25px; display: flex; align-items: flex-end; justify-content: center; text-transform: capitalize;">${firmaVendedor}</div>
         <div style="border-top: 1px solid #000; padding-top: 3px;">Firma Vendedor</div>
       </div>
       <div style="width: 45%;">
-        <!-- Firma cliente en tamaño 20px, forzada a minúsculas y capitalizada con CSS -->
-        <div style="font-family: 'Great Vibes', cursive; font-size: 20px; line-height: 1; transform: rotate(-5deg); min-height: 25px; display: flex; align-items: flex-end; justify-content: center; text-transform: capitalize;">${clienteMinusculas}</div>
+        <div style="font-family: 'Great Vibes', cursive; font-size: 20px; line-height: 1; transform: rotate(-5deg); min-height: 25px; display: flex; align-items: flex-end; justify-content: center; text-transform: capitalize;">${firmaCliente}</div>
         <div style="border-top: 1px solid #000; padding-top: 3px;">Firma Cliente</div>
       </div>
     </div>
@@ -583,7 +743,6 @@ async function procesarCobro() {
   setTimeout(() => { ventanaImpresion.print(); ventanaImpresion.close(); }, 800);
 
   const registroVenta = {
-    // Al guardar en Firebase, se guarda un ID único basado en el tiempo exacto para que el historial nunca se desordene.
     comprobante: comprobanteCompleto, fecha_hora: fechaCompleta, fecha_filtro: fechaFiltro, cliente: clienteFinal,
     vendedor: vendedor, metodo_pago: metodoPago, total_venta: totalGlobalVenta, cuota_inicial: cuotaInicial,
     abono_plataforma: abonoPlataforma, total: totalAContabilizar, observaciones: observaciones, items: itemsVenta, html_tiquete: contenidoTiquete 
