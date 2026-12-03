@@ -479,6 +479,11 @@ function calcularCambio() {
 }
 document.getElementById('pago-efectivo-recibido').addEventListener('input', function() { let val = this.value.replace(/\D/g, ''); if(val) { this.value = new Intl.NumberFormat('es-CO').format(val); calcularCambio(); } else { document.getElementById('pago-cambio-texto').textContent = ''; } });
 
+function convertirTitulo(str) {
+  if (!str) return '';
+  return str.toLowerCase().split(' ').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
+}
+
 // ======================== PROCESAR COBRO Y GENERAR TIRILLA 80mm ========================
 async function procesarCobro() {
   const metodoPago = document.getElementById('metodo-pago-venta').value;
@@ -526,21 +531,23 @@ async function procesarCobro() {
       <span style="font-style: italic;">${observaciones}</span>
     </div>` : '';
 
-  const nombreClienteCorto = clienteFinal.split(' (')[0];
+  const firmaVendedor = convertirTitulo(vendedor);
+  const firmaCliente = convertirTitulo(clienteFinal.split(' (')[0]);
+  
+  // SE ARREGLÓ EL TAMAÑO DE LA FIRMA A 20px PARA QUE NO SE SALGA DEL TICKET
   const firmasTicket = `
     <div style="display: flex; justify-content: space-between; margin-top: 40px; font-size: 10px; text-align: center;">
       <div style="width: 45%;">
-        <div style="font-family: 'Great Vibes', cursive; font-size: 26px; line-height: 1; transform: rotate(-5deg); min-height: 30px;">${vendedor}</div>
+        <div style="font-family: 'Great Vibes', cursive; font-size: 20px; line-height: 1; transform: rotate(-5deg); min-height: 25px; display: flex; align-items: flex-end; justify-content: center;">${firmaVendedor}</div>
         <div style="border-top: 1px solid #000; padding-top: 3px;">Firma Vendedor</div>
       </div>
       <div style="width: 45%;">
-        <div style="font-family: 'Great Vibes', cursive; font-size: 26px; line-height: 1; transform: rotate(-5deg); min-height: 30px;">${nombreClienteCorto}</div>
+        <div style="font-family: 'Great Vibes', cursive; font-size: 20px; line-height: 1; transform: rotate(-5deg); min-height: 25px; display: flex; align-items: flex-end; justify-content: center;">${firmaCliente}</div>
         <div style="border-top: 1px solid #000; padding-top: 3px;">Firma Cliente</div>
       </div>
     </div>
   `;
 
-  // Plantilla de la Tirilla de 80mm con fuente realista (Great Vibes)
   const contenidoTiquete = `
     <!DOCTYPE html>
     <html lang="es">
@@ -572,7 +579,6 @@ async function procesarCobro() {
     </html>
   `;
 
-  // Imprime automáticamente la de 80mm
   const ventanaImpresion = window.open('', '_blank', 'width=300,height=500');
   ventanaImpresion.document.write(contenidoTiquete);
   ventanaImpresion.document.close();

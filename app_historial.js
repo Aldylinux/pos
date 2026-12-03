@@ -73,7 +73,8 @@ function cargarHistorial() {
       for (const key in data) {
         historialVentas.push({ id: key, ...data[key] });
       }
-      historialVentas.sort((a, b) => new Date(b.fecha_hora) - new Date(a.fecha_hora));
+      // ARREGLO DEL ORDEN: Usamos el ID interno de Firebase que siempre es cronológico
+      historialVentas.sort((a, b) => (a.id < b.id) ? 1 : -1);
     }
     renderizarTablaYCuadre();
   });
@@ -155,7 +156,12 @@ window.cerrarModalCompartir = function() {
   ventaActivaParaCompartir = null;
 }
 
-// ================= 2. GENERADOR DE FACTURA DIGITAL (NÚCLEO HTML) =================
+function convertirTitulo(str) {
+  if (!str) return '';
+  return str.toLowerCase().split(' ').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
+}
+
+// ================= 2. GENERADOR DE FACTURA DIGITAL =================
 function construirHTMLFacturaPDF(venta) {
   const negocio = comercioActivoParaPDF;
   
@@ -166,6 +172,9 @@ function construirHTMLFacturaPDF(venta) {
     clienteNombre = partes[0];
     clienteDoc = partes[1].replace(')', '');
   }
+
+  const firmaVendedor = convertirTitulo(venta.vendedor);
+  const firmaCliente = convertirTitulo(clienteNombre);
 
   let filasProductos = '';
   if (venta.items) {
@@ -202,12 +211,11 @@ function construirHTMLFacturaPDF(venta) {
     cuadroObservaciones = `<div style="width: 350px;"></div>`;
   }
 
-  // Estructura limpia para pasar a html2pdf
   return `
     <div style="font-family: 'Segoe UI', Arial, sans-serif; background: #ffffff; padding: 40px; color: #333; width: 800px; box-sizing: border-box;">
       <style>
         @import url('https://fonts.googleapis.com/css2?family=Great+Vibes&display=swap');
-        .firma-texto-pdf { font-family: 'Great Vibes', cursive; font-size: 38px; color: #1e293b; padding-bottom: 5px; transform: rotate(-5deg); min-height: 45px; display: flex; align-items: flex-end; justify-content: center; }
+        .firma-texto-pdf { font-family: 'Great Vibes', cursive; font-size: 28px; color: #1e293b; padding-bottom: 5px; transform: rotate(-3deg); min-height: 35px; display: flex; align-items: flex-end; justify-content: center; }
       </style>
       
       <!-- Encabezado -->
@@ -279,13 +287,13 @@ function construirHTMLFacturaPDF(venta) {
         
         <div style="display: flex; justify-content: space-around; margin-top: 50px;">
           <div style="width: 200px; text-align: center;">
-            <div class="firma-texto-pdf">${venta.vendedor}</div>
+            <div class="firma-texto-pdf">${firmaVendedor}</div>
             <div style="border-top: 1px solid #333; padding-top: 5px;">
               <strong>Firma Vendedor</strong><br>${venta.vendedor.toUpperCase()}
             </div>
           </div>
           <div style="width: 200px; text-align: center;">
-            <div class="firma-texto-pdf">${clienteNombre}</div>
+            <div class="firma-texto-pdf">${firmaCliente}</div>
             <div style="border-top: 1px solid #333; padding-top: 5px;">
               <strong>Firma Cliente</strong><br>${clienteNombre.toUpperCase()}
             </div>
@@ -321,7 +329,7 @@ window.generarFacturaDigital = function() {
   }, 800);
 }
 
-// ================= 4. ENVIAR WHATSAPP (CON GENERADOR MÁGICO DE PDF) =================
+// ================= 4. ENVIAR WHATSAPP (ARREGLO DE HOJA EN BLANCO) =================
 window.enviarWhatsApp = async function() {
   if(!ventaActivaParaCompartir) return;
   
@@ -332,17 +340,15 @@ window.enviarWhatsApp = async function() {
   const nombreNegocio = document.getElementById('global-nombre-negocio').textContent || 'TecnoAldy';
   const nombreArchivo = `Factura_${venta.comprobante}.pdf`;
 
-  // Crear el contenedor temporal para "tomar la foto"
+  // Construimos la factura y la escondemos de forma segura en la esquina superior para que html2pdf la vea
   const htmlString = construirHTMLFacturaPDF(venta);
   const tempDiv = document.createElement('div');
   tempDiv.innerHTML = htmlString;
-  tempDiv.style.position = 'fixed';
-  tempDiv.style.top = '-10000px'; // Escondido del usuario
-  tempDiv.style.left = '0';
-  tempDiv.style.width = '800px'; // Forzar vista de computador
+  tempDiv.style.position = 'absolute';
+  tempDiv.style.left = '-10000px'; 
+  tempDiv.style.top = '0';
   document.body.appendChild(tempDiv);
 
-  // Configuración de la "Foto PDF"
   const opt = {
     margin:       0,
     filename:     nombreArchivo,
@@ -352,25 +358,20 @@ window.enviarWhatsApp = async function() {
   };
 
   try {
-    // Fabricar el archivo .pdf
     const pdfBlob = await html2pdf().set(opt).from(tempDiv).output('blob');
     document.body.removeChild(tempDiv);
     
-    // Crear el archivo definitivo
     const file = new File([pdfBlob], nombreArchivo, { type: 'application/pdf' });
 
-    // ¿El celular permite compartir archivos directamente?
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
         cerrarModalCompartir();
-        // Llamar al menú nativo del celular (¡La Magia!)
         await navigator.share({
             title: `Factura ${venta.comprobante}`,
             text: `Hola, te envío la factura de venta de *${nombreNegocio.toUpperCase()}*. ¡Gracias por tu compra!`,
             files: [file]
         });
     } else {
-        // Fallback para PC: se descarga el PDF y luego abre Whatsapp Web
-        alert("En PC o dispositivos no compatibles el archivo PDF se descargará automáticamente, y a continuación serás redirigido a WhatsApp Web para que adjuntes el archivo.");
+        alert("En PC el archivo se descargará, luego se abrirá WhatsApp para que lo adjuntes manualmente.");
         const link = document.createElement('a');
         link.href = URL.createObjectURL(pdfBlob);
         link.download = nombreArchivo;
