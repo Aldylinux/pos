@@ -22,6 +22,7 @@ let carrito = [];
 let currentUID = null;
 let initialLoad = true;
 let totalGlobalVenta = 0;
+let cuentaRegresivaInterval; // Para el temporizador de la licencia
 
 const connectedRef = ref(db, ".info/connected");
 onValue(connectedRef, (snap) => {
@@ -45,7 +46,6 @@ setPersistence(auth, browserLocalPersistence).then(() => {
       cargarPerfilYProductos(); 
       cargarClientes();
     } else {
-      // CORRECCIÓN: Redirección segura a la raíz del sitio
       if (!initialLoad) window.location.replace('/');
       else setTimeout(() => { if(!auth.currentUser) window.location.replace('/'); }, 1000);
     }
@@ -93,7 +93,7 @@ function cargarPerfilYProductos() {
       if (nombreGlobalSpan) nombreGlobalSpan.textContent = comercioActivo.nombre;
       cargarVendedoresLocales();
       
-      // VERIFICAMOS LA LICENCIA
+      // AL INICIAR, VERIFICAMOS LA LICENCIA CON LA HORA REAL DE INTERNET
       verificarLicencia(data.perfil);
     }
   });
@@ -113,8 +113,6 @@ function cargarPerfilYProductos() {
 }
 
 // ======================== MOTOR DE LICENCIAS (SAAS) ========================
-let cuentaRegresivaInterval;
-
 function verificarLicencia(perfilDatos) {
   const offsetRef = ref(db, ".info/serverTimeOffset");
   get(offsetRef).then(snap => {
@@ -263,7 +261,6 @@ window.contactarSoporteLicencia = function() {
 }
 
 // ======================== HERRAMIENTAS DE DESARROLLADOR (TEST DE LICENCIA) ========================
-// Asegurarnos de que la función global está siempre disponible
 window.simularLicencia = function(diasRestantes) {
   if (!currentUID) {
     alert("Espera a que cargue el perfil antes de probar.");
@@ -816,8 +813,8 @@ async function sincronizarVentasOffline() {
   alert("Las ventas sin conexión se han sincronizado con el servidor.");
 }
 
-// CORRECCIÓN: REDIRECCIÓN AL SALIR DE SESIÓN (Evita el ERR_FAILED)
+// ======================== SALIDA SEGURA ========================
 window.cerrarSesion = function(e) { 
-    if(e) e.preventDefault(); 
-    signOut(auth).then(() => window.location.replace('/')); 
-} 
+  if(e) e.preventDefault(); 
+  signOut(auth).then(() => window.location.replace('/')); 
+}
