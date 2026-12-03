@@ -160,15 +160,25 @@ function procesarEstadoLicencia(licencia, serverTime, numProductos, numVentas, p
   const btnStatus = document.getElementById('lic-status-btn');
   const textoFelicitacion = document.getElementById('lic-felicitacion-texto');
   
-  // Nombre del cajero dinámico
-  const vendedorNombre = document.getElementById('global-nombre-usuario').textContent.split(' ')[0] || perfilDatos.propietario.split(' ')[0];
-  if(cajeroNombre) cajeroNombre.textContent = vendedorNombre;
+  // Nombre del cajero dinámico extraído del span global de la barra de navegación
+  let vendedorNombre = "Usuario";
+  const spanNombreGlobal = document.getElementById('global-nombre-usuario');
+  if (spanNombreGlobal && spanNombreGlobal.textContent && spanNombreGlobal.textContent !== "Usuario...") {
+      vendedorNombre = spanNombreGlobal.textContent.split(' ')[0];
+  } else if (perfilDatos && perfilDatos.propietario) {
+      vendedorNombre = perfilDatos.propietario.split(' ')[0];
+  }
+  
+  if (cajeroNombre) {
+      // Forzamos a que la primera letra sea mayúscula (ej: "aldibier" -> "Aldibier")
+      cajeroNombre.textContent = vendedorNombre.charAt(0).toUpperCase() + vendedorNombre.slice(1).toLowerCase();
+  }
   
   if(document.getElementById('lic-stat-prods')) document.getElementById('lic-stat-prods').textContent = numProductos;
 
   // ESTADO 1: NUEVO USUARIO (SIN LICENCIA)
   if (!licencia) {
-      textoFelicitacion.textContent = "¡Bienvenido! Activa tu prueba gratuita para empezar a controlar tu negocio y registrar productos.";
+      textoFelicitacion.textContent = "Activa tu prueba gratuita para empezar a controlar tu negocio y registrar productos.";
       btnCerrar.style.display = 'none';
       warningBox.style.display = 'none';
       paymentSection.style.display = 'none';
@@ -181,7 +191,7 @@ function procesarEstadoLicencia(licencia, serverTime, numProductos, numVentas, p
   const tiempoRestante = licencia.fecha_vencimiento - serverTime;
   const diasRestantes = tiempoRestante / (1000 * 60 * 60 * 24);
   
-  // Formato elegante de Fecha: "02 de Diciembre de 2026"
+  // Formato de Fecha: "02 de Diciembre de 2026"
   const f = new Date(licencia.fecha_vencimiento);
   const opcionesMes = { month: 'long' };
   const mes = new Intl.DateTimeFormat('es-ES', opcionesMes).format(f);
@@ -190,7 +200,7 @@ function procesarEstadoLicencia(licencia, serverTime, numProductos, numVentas, p
   // ESTADO 2: LICENCIA ACTIVA
   if (diasRestantes > 1.5) {
       if (modal.style.display === 'flex') {
-          // Animación de reactivación si el admin acaba de pagar
+          // Si el modal estaba abierto (porque estaban esperando el pago) se hace la animación
           if(btnStatus) {
               btnStatus.className = 'lic-status-btn success';
               btnStatus.innerHTML = '<i class="fas fa-check-circle"></i> ¡Pago realizado!';
@@ -202,22 +212,26 @@ function procesarEstadoLicencia(licencia, serverTime, numProductos, numVentas, p
       return;
   }
 
-  // Si no está activa, preparamos la ventana de cobro
+  // Preparamos la ventana de cobro
   pruebaBox.style.display = 'none';
   warningBox.style.display = 'flex';
   paymentSection.style.display = 'flex';
-  btnStatus.className = 'lic-status-btn pending';
-  btnStatus.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Pendiente de pago...';
+  
+  if (btnStatus.className !== 'lic-status-btn success') {
+      btnStatus.className = 'lic-status-btn pending';
+      btnStatus.innerHTML = '<i class="fas fa-hourglass-half"></i> Pendiente de pago...';
+  }
 
   // ESTADO 3: LICENCIA EXPIRADA (BLOQUEO TOTAL)
   if (diasRestantes <= 0) {
-      textoFelicitacion.textContent = "Tu periodo ha terminado. Gracias por tu excelente trabajo.";
+      textoFelicitacion.textContent = "Gracias por tu excelente trabajo, pero tu periodo ha terminado.";
       tituloAlerta.textContent = "Tu licencia ha expirado";
       tituloAlerta.style.color = "#dc2626";
       
-      btnCerrar.style.display = 'none'; // No se puede cerrar
+      btnCerrar.style.display = 'none'; // Sin botón de escape
       footerAction.style.display = 'flex';
       modal.style.display = 'flex';
+      
       iniciarCuentaRegresivaSoporte();
       return;
   }
@@ -226,10 +240,10 @@ function procesarEstadoLicencia(licencia, serverTime, numProductos, numVentas, p
   if (diasRestantes > 0 && diasRestantes <= 1.5) {
       textoFelicitacion.textContent = "Felicitaciones por el excelente trabajo que has realizado en tu negocio.";
       tituloAlerta.textContent = "Tu licencia está próxima a vencerse";
-      tituloAlerta.style.color = "#dc2626"; // Rojo para la alerta
+      tituloAlerta.style.color = "#dc2626";
       
-      btnCerrar.style.display = 'block'; // Sí puede cerrar
-      footerAction.style.display = 'none'; // No hay cuenta regresiva
+      btnCerrar.style.display = 'block'; // Pueden cerrar
+      footerAction.style.display = 'none'; 
       modal.style.display = 'flex';
   }
 }
@@ -258,17 +272,32 @@ window.cerrarModalLicencia = function() {
 
 function iniciarCuentaRegresivaSoporte() {
    const countdownText = document.getElementById('licencia-countdown');
+   const btnSoporte = document.querySelector('.lic-support-btn');
+   
+   // Siempre iniciamos en 3 minutos (180 segundos) cada vez que salta el modal
    let tiempo = 180; 
+   if (btnSoporte) btnSoporte.style.display = 'none'; // Ocultamos el botón inicialmente
    
    clearInterval(cuentaRegresivaInterval);
    cuentaRegresivaInterval = setInterval(() => {
        tiempo--;
        const minutos = Math.floor(tiempo / 60);
        const segundos = (tiempo % 60).toString().padStart(2, '0');
-       countdownText.textContent = `${minutos}:${segundos}`;
+       if(countdownText) countdownText.textContent = `${minutos}:${segundos}`;
        
        if (tiempo <= 0) {
            clearInterval(cuentaRegresivaInterval);
+           if(countdownText) countdownText.textContent = `0:00`;
+           // Aparece el botón de whatsapp
+           if(btnSoporte) {
+               btnSoporte.style.display = 'flex';
+               // Efecto de parpadeo suave para llamar la atención al botón
+               btnSoporte.animate([
+                 { transform: 'scale(1)', boxShadow: 'none' },
+                 { transform: 'scale(1.05)', boxShadow: '0 4px 15px rgba(37, 211, 102, 0.4)' },
+                 { transform: 'scale(1)', boxShadow: 'none' }
+               ], { duration: 1500, iterations: Infinity });
+           }
        }
    }, 1000);
 }
@@ -288,7 +317,6 @@ window.simularLicencia = async function(diasRestantes) {
     const serverTime = await obtenerHoraServidor(user.uid);
     const tiempoExtra = diasRestantes <= 0 ? -(1000 * 60 * 60 * 24) : (diasRestantes * 24 * 60 * 60 * 1000); 
     
-    // Si le damos 30 días, reseteamos a los usuarios que ni siquiera tenían licencia.
     await set(ref(db, `negocios/${user.uid}/licencia`), {
       estado: diasRestantes <= 0 ? 'suspendida' : 'activa',
       fecha_vencimiento: serverTime + tiempoExtra,
