@@ -260,17 +260,18 @@ window.contactarSoporteLicencia = function() {
    window.open(`https://api.whatsapp.com/send?phone=573027364763&text=${encodeURIComponent(texto)}`, '_blank');
 }
 
-// ======================== HERRAMIENTAS DE DESARROLLADOR (TEST DE LICENCIA) ========================
+// ======================== HERRAMIENTAS DE DESARROLLADOR REFORZADAS ========================
 window.simularLicencia = function(diasRestantes) {
+  alert("Iniciando prueba para " + diasRestantes + " días..."); 
+  
   if (!currentUID) {
-    alert("Espera a que cargue el perfil antes de probar.");
+    alert("❌ Error: Aún no ha cargado tu usuario de Firebase. Espera un momento.");
     return;
   }
   
   const offsetRef = ref(db, ".info/serverTimeOffset");
   get(offsetRef).then(snap => {
      const serverTime = new Date().getTime() + (snap.val() || 0);
-     
      const tiempoExtra = diasRestantes <= 0 ? -(1000 * 60 * 60 * 2) : (diasRestantes * 24 * 60 * 60 * 1000); 
      
      set(ref(db, `negocios/${currentUID}/licencia`), {
@@ -278,9 +279,13 @@ window.simularLicencia = function(diasRestantes) {
          fecha_vencimiento: serverTime + tiempoExtra,
          valor_mensualidad: 20000
      }).then(() => {
-         alert(`¡Magia! Licencia ajustada a ${diasRestantes} días en Firebase. La página se recargará.`);
+         alert(`✅ ÉXITO: Licencia ajustada a ${diasRestantes} días. Recargando el sistema...`);
          window.location.reload();
+     }).catch(err => {
+         alert(`❌ Error al guardar en Firebase: ${err.message}`);
      });
+  }).catch(err => {
+     alert(`❌ Error contactando el servidor de Google: ${err.message}`);
   });
 }
 
@@ -813,7 +818,7 @@ async function sincronizarVentasOffline() {
   alert("Las ventas sin conexión se han sincronizado con el servidor.");
 }
 
-// ======================== SALIDA SEGURA ========================
+// CORRECCIÓN: REDIRECCIÓN AL SALIR DE SESIÓN (Evita el ERR_FAILED)
 window.cerrarSesion = function(e) { 
   if(e) e.preventDefault(); 
   signOut(auth).then(() => window.location.replace('/')); 
