@@ -7,7 +7,10 @@
   
   <link rel="manifest" href="manifest.json">
   <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=5.0">
+  <!-- LIBRERÍA CREADORA DE PDF (NUEVO) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+  
+  <link rel="stylesheet" href="style.css?v=8.0">
   <style>
     .data-table { width: 100%; border-collapse: collapse; background: var(--bg-panel); border-radius: 10px; overflow: hidden; box-shadow: 0 4px 6px rgba(0,0,0,0.02); }
     .data-table th, .data-table td { padding: 15px; text-align: left; border-bottom: 1px solid var(--border-color); }
@@ -122,11 +125,13 @@
       <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 25px;">Comprobante <strong id="share-comp" style="color: var(--text-dark);"></strong></p>
 
       <div style="display: flex; flex-direction: column; gap: 15px; margin-bottom: 25px;">
+        <!-- Botón para verla en pantalla (PC) -->
         <button onclick="generarFacturaDigital()" style="padding: 12px; background: #ea580c; color: white; border: none; border-radius: 8px; font-size: 15px; font-weight: bold; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; transition: 0.2s;">
           <i class="fas fa-file-pdf" style="font-size: 22px;"></i> Ver Factura Digital (PDF)
         </button>
-        <button onclick="enviarWhatsApp()" style="padding: 12px; background: #25D366; color: white; border: none; border-radius: 8px; font-size: 15px; font-weight: bold; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; transition: 0.2s;">
-          <i class="fab fa-whatsapp" style="font-size: 22px;"></i> Resumen por WhatsApp
+        <!-- Botón Mágico de WhatsApp para celular -->
+        <button onclick="enviarWhatsApp()" id="btn-wa-action" style="padding: 12px; background: #25D366; color: white; border: none; border-radius: 8px; font-size: 15px; font-weight: bold; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; transition: 0.2s;">
+          <i class="fab fa-whatsapp" style="font-size: 22px;"></i> Enviar PDF por WhatsApp
         </button>
       </div>
 
@@ -134,7 +139,6 @@
     </div>
   </div>
 
-<!-- SCRIPT GLOBAL UNIFICADO CON INSTALADOR PWA -->
 <script>
   const savedTheme = localStorage.getItem('theme') || 'light';
   document.documentElement.setAttribute('data-theme', savedTheme);
@@ -221,6 +225,6 @@
   }
 </script>
 
-  <script type="module" src="app_historial.js?v=5.0"></script>
+  <script type="module" src="app_historial.js?v=8.0"></script>
 </body>
 </html>

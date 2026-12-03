@@ -145,6 +145,7 @@ window.abrirModalCompartir = function(idVenta) {
   ventaActivaParaCompartir = historialVentas.find(v => v.id === idVenta);
   if(ventaActivaParaCompartir) {
     document.getElementById('share-comp').textContent = ventaActivaParaCompartir.comprobante;
+    document.getElementById('btn-wa-action').innerHTML = `<i class="fab fa-whatsapp" style="font-size: 22px;"></i> Enviar PDF por WhatsApp`;
     document.getElementById('modal-compartir').style.display = 'flex';
   }
 }
@@ -154,7 +155,7 @@ window.cerrarModalCompartir = function() {
   ventaActivaParaCompartir = null;
 }
 
-// ================= 2. GENERADOR DE FACTURA DIGITAL =================
+// ================= 2. GENERADOR DE FACTURA DIGITAL (NÚCLEO HTML) =================
 function construirHTMLFacturaPDF(venta) {
   const negocio = comercioActivoParaPDF;
   
@@ -189,144 +190,130 @@ function construirHTMLFacturaPDF(venta) {
     `;
   }
 
-  // --- Cuadro de observaciones generales en la parte izquierda ---
   let cuadroObservaciones = '';
   if (venta.observaciones && venta.observaciones.trim() !== '') {
     cuadroObservaciones = `
-      <div style="background: #fff7ed; border: 1px dashed #fdba74; padding: 15px; border-radius: 8px; width: 350px;">
+      <div style="background: #fff7ed; border: 1px dashed #fdba74; padding: 15px; border-radius: 8px; width: 350px; box-sizing: border-box;">
         <p style="margin: 0 0 5px 0; font-size: 12px; color: #ea580c; font-weight: bold;">OBSERVACIONES / GARANTÍA:</p>
         <p style="margin: 0; font-size: 13px; color: #431407; font-style: italic;">${venta.observaciones}</p>
       </div>
     `;
   } else {
-    // Si no hay observaciones, dejamos el espacio en blanco para mantener la estructura
     cuadroObservaciones = `<div style="width: 350px;"></div>`;
   }
 
-  const htmlFactura = `
-    <!DOCTYPE html>
-    <html lang="es">
-    <head>
-      <meta charset="UTF-8">
-      <title>Factura ${venta.comprobante}</title>
+  // Estructura limpia para pasar a html2pdf
+  return `
+    <div style="font-family: 'Segoe UI', Arial, sans-serif; background: #ffffff; padding: 40px; color: #333; width: 800px; box-sizing: border-box;">
       <style>
         @import url('https://fonts.googleapis.com/css2?family=Great+Vibes&display=swap');
-        body { font-family: 'Segoe UI', Arial, sans-serif; background: #f9fafb; padding: 20px; }
-        .factura-container { max-width: 800px; margin: 0 auto; background: #ffffff; padding: 40px; box-shadow: 0 10px 30px rgba(0,0,0,0.1); border-radius: 8px; }
-        @media print {
-          body { background: #ffffff; padding: 0; }
-          .factura-container { box-shadow: none; padding: 0; max-width: 100%; }
-        }
-        .firma-texto { font-family: 'Great Vibes', cursive; font-size: 38px; color: #1e293b; padding-bottom: 5px; transform: rotate(-5deg); min-height: 45px; display: flex; align-items: flex-end; justify-content: center; }
+        .firma-texto-pdf { font-family: 'Great Vibes', cursive; font-size: 38px; color: #1e293b; padding-bottom: 5px; transform: rotate(-5deg); min-height: 45px; display: flex; align-items: flex-end; justify-content: center; }
       </style>
-    </head>
-    <body>
-      <div class="factura-container">
-        
-        <!-- Encabezado -->
-        <div style="display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 3px solid #ea580c; padding-bottom: 20px; margin-bottom: 30px;">
-          <div style="display: flex; align-items: center; gap: 20px;">
-            <img src="logo.png" alt="Logo" style="width: 100px; height: 100px; object-fit: contain;">
-            <div>
-              <h1 style="color: #6b21a8; margin: 0; font-size: 32px; text-transform: uppercase; letter-spacing: 1px;">${negocio.nombre_comercial}</h1>
-              <p style="margin: 8px 0 0 0; font-size: 14px; color: #555; line-height: 1.5;">
-                NIT: ${negocio.documento}<br>
-                ${negocio.direccion}<br>
-                Tel: ${negocio.telefono}
-              </p>
-            </div>
-          </div>
-          <div style="text-align: right;">
-            <h2 style="margin: 0; font-size: 22px; color: #333; font-weight: normal;">FACTURA DE VENTA</h2>
-            <p style="margin: 5px 0 0 0; font-size: 20px; font-weight: bold; color: #ea580c;">No. ${venta.comprobante}</p>
-            <p style="margin: 5px 0 0 0; font-size: 14px; color: #666; text-transform: uppercase;">${venta.fecha_hora}</p>
+      
+      <!-- Encabezado -->
+      <div style="display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 3px solid #ea580c; padding-bottom: 20px; margin-bottom: 30px;">
+        <div style="display: flex; align-items: center; gap: 20px;">
+          <img src="logo.png" alt="Logo" style="width: 100px; height: 100px; object-fit: contain;">
+          <div>
+            <h1 style="color: #6b21a8; margin: 0; font-size: 32px; text-transform: uppercase; letter-spacing: 1px;">${negocio.nombre_comercial}</h1>
+            <p style="margin: 8px 0 0 0; font-size: 14px; color: #555; line-height: 1.5;">
+              NIT: ${negocio.documento}<br>
+              ${negocio.direccion}<br>
+              Tel: ${negocio.telefono}
+            </p>
           </div>
         </div>
-        
-        <!-- Datos del Cliente -->
-        <div style="margin-bottom: 30px;">
-          <h3 style="margin: 0 0 10px 0; font-size: 15px; color: #333; border-bottom: 1px solid #e5e7eb; padding-bottom: 5px;">DATOS DEL CLIENTE:</h3>
-          <table style="width: 100%; font-size: 14px; color: #444;">
-            <tr>
-              <td style="padding: 4px 0; width: 100px;"><strong>Nombre:</strong></td>
-              <td style="padding: 4px 0; text-transform: uppercase;">${clienteNombre}</td>
-            </tr>
-            <tr>
-              <td style="padding: 4px 0;"><strong>Doc / NIT:</strong></td>
-              <td style="padding: 4px 0;">${clienteDoc}</td>
-            </tr>
-            <tr>
-              <td style="padding: 4px 0;"><strong>Forma Pago:</strong></td>
-              <td style="padding: 4px 0; font-weight: bold; color: #0284c7;">${venta.metodo_pago}</td>
-            </tr>
-          </table>
+        <div style="text-align: right;">
+          <h2 style="margin: 0; font-size: 22px; color: #333; font-weight: normal;">FACTURA DE VENTA</h2>
+          <p style="margin: 5px 0 0 0; font-size: 20px; font-weight: bold; color: #ea580c;">No. ${venta.comprobante}</p>
+          <p style="margin: 5px 0 0 0; font-size: 14px; color: #666; text-transform: uppercase;">${venta.fecha_hora}</p>
         </div>
-
-        <!-- Tabla de Productos -->
-        <table style="width: 100%; border-collapse: collapse; margin-bottom: 30px;">
-          <thead>
-            <tr style="background-color: #ea580c; color: white;">
-              <th style="padding: 12px 10px; text-align: center; border: 1px solid #c2410c; font-size: 14px;">Cant.</th>
-              <th style="padding: 12px 10px; text-align: left; border: 1px solid #c2410c; font-size: 14px;">Descripción del Producto</th>
-              <th style="padding: 12px 10px; text-align: right; border: 1px solid #c2410c; font-size: 14px;">V. Unitario</th>
-              <th style="padding: 12px 10px; text-align: right; border: 1px solid #c2410c; font-size: 14px;">Valor Total</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${filasProductos}
-          </tbody>
-        </table>
-
-        <!-- Totales y Observaciones Alineados -->
-        <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 40px;">
-          
-          <!-- Cuadro Izquierdo (Observaciones) -->
-          ${cuadroObservaciones}
-
-          <!-- Cuadro Derecho (Totales) -->
-          <div style="text-align: right; background: #f8fafc; padding: 20px; border-radius: 8px; border: 1px solid #e2e8f0; min-width: 250px;">
-            <p style="margin: 0 0 10px 0; font-size: 18px; color: #333;"><strong>Valor Total: </strong> <span style="font-size: 22px;">${formatearMoneda(venta.total_venta)}</span></p>
-            ${seccionCredito}
-          </div>
-        </div>
-
-        <!-- Pie de página (Legal y Firmas Digitales) -->
-        <div style="margin-top: 50px; font-size: 11px; color: #666; text-align: center; border-top: 1px solid #e5e7eb; padding-top: 20px;">
-          <p style="margin-bottom: 30px;">${negocio.leyenda || '* Documento Soporte en adquisiciones a sujetos no obligados a expedir factura *'}</p>
-          
-          <div style="display: flex; justify-content: space-around; margin-top: 50px;">
-            <div style="width: 200px; text-align: center;">
-              <div class="firma-texto">${venta.vendedor}</div>
-              <div style="border-top: 1px solid #333; padding-top: 5px;">
-                <strong>Firma Vendedor</strong><br>${venta.vendedor.toUpperCase()}
-              </div>
-            </div>
-            
-            <div style="width: 200px; text-align: center;">
-              <div class="firma-texto">${clienteNombre}</div>
-              <div style="border-top: 1px solid #333; padding-top: 5px;">
-                <strong>Firma Cliente</strong><br>${clienteNombre.toUpperCase()}
-              </div>
-            </div>
-          </div>
-        </div>
-
       </div>
-    </body>
-    </html>
+      
+      <!-- Datos del Cliente -->
+      <div style="margin-bottom: 30px;">
+        <h3 style="margin: 0 0 10px 0; font-size: 15px; color: #333; border-bottom: 1px solid #e5e7eb; padding-bottom: 5px;">DATOS DEL CLIENTE:</h3>
+        <table style="width: 100%; font-size: 14px; color: #444;">
+          <tr>
+            <td style="padding: 4px 0; width: 100px;"><strong>Nombre:</strong></td>
+            <td style="padding: 4px 0; text-transform: uppercase;">${clienteNombre}</td>
+          </tr>
+          <tr>
+            <td style="padding: 4px 0;"><strong>Doc / NIT:</strong></td>
+            <td style="padding: 4px 0;">${clienteDoc}</td>
+          </tr>
+          <tr>
+            <td style="padding: 4px 0;"><strong>Forma Pago:</strong></td>
+            <td style="padding: 4px 0; font-weight: bold; color: #0284c7;">${venta.metodo_pago}</td>
+          </tr>
+        </table>
+      </div>
+
+      <!-- Tabla de Productos -->
+      <table style="width: 100%; border-collapse: collapse; margin-bottom: 30px;">
+        <thead>
+          <tr style="background-color: #ea580c; color: white;">
+            <th style="padding: 12px 10px; text-align: center; border: 1px solid #c2410c; font-size: 14px;">Cant.</th>
+            <th style="padding: 12px 10px; text-align: left; border: 1px solid #c2410c; font-size: 14px;">Descripción del Producto</th>
+            <th style="padding: 12px 10px; text-align: right; border: 1px solid #c2410c; font-size: 14px;">V. Unitario</th>
+            <th style="padding: 12px 10px; text-align: right; border: 1px solid #c2410c; font-size: 14px;">Valor Total</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${filasProductos}
+        </tbody>
+      </table>
+
+      <!-- Totales y Observaciones Alineados -->
+      <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 40px;">
+        ${cuadroObservaciones}
+        <div style="text-align: right; background: #f8fafc; padding: 20px; border-radius: 8px; border: 1px solid #e2e8f0; min-width: 250px;">
+          <p style="margin: 0 0 10px 0; font-size: 18px; color: #333;"><strong>Valor Total: </strong> <span style="font-size: 22px;">${formatearMoneda(venta.total_venta)}</span></p>
+          ${seccionCredito}
+        </div>
+      </div>
+
+      <!-- Pie de página (Legal y Firmas Digitales) -->
+      <div style="margin-top: 50px; font-size: 11px; color: #666; text-align: center; border-top: 1px solid #e5e7eb; padding-top: 20px;">
+        <p style="margin-bottom: 30px;">${negocio.leyenda || '* Documento Soporte en adquisiciones a sujetos no obligados a expedir factura *'}</p>
+        
+        <div style="display: flex; justify-content: space-around; margin-top: 50px;">
+          <div style="width: 200px; text-align: center;">
+            <div class="firma-texto-pdf">${venta.vendedor}</div>
+            <div style="border-top: 1px solid #333; padding-top: 5px;">
+              <strong>Firma Vendedor</strong><br>${venta.vendedor.toUpperCase()}
+            </div>
+          </div>
+          <div style="width: 200px; text-align: center;">
+            <div class="firma-texto-pdf">${clienteNombre}</div>
+            <div style="border-top: 1px solid #333; padding-top: 5px;">
+              <strong>Firma Cliente</strong><br>${clienteNombre.toUpperCase()}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
   `;
-  return htmlFactura;
 }
 
-
-// ================= 2. VER FACTURA DIGITAL (PDF) =================
+// ================= 3. VER FACTURA DIGITAL (NUEVA PESTAÑA EN PC) =================
 window.generarFacturaDigital = function() {
   if(!ventaActivaParaCompartir) return;
-  const htmlFactura = construirHTMLFacturaPDF(ventaActivaParaCompartir);
+  const htmlContenido = construirHTMLFacturaPDF(ventaActivaParaCompartir);
   cerrarModalCompartir();
   
   const ventanaPDF = window.open('', '_blank');
-  ventanaPDF.document.write(htmlFactura);
+  ventanaPDF.document.write(`
+    <!DOCTYPE html>
+    <html lang="es">
+    <head><title>Factura ${ventaActivaParaCompartir.comprobante}</title></head>
+    <body style="background: #f9fafb; display: flex; justify-content: center; margin: 0; padding: 20px;">
+      <div style="box-shadow: 0 10px 30px rgba(0,0,0,0.1); border-radius: 8px; overflow: hidden;">
+        ${htmlContenido}
+      </div>
+    </body>
+    </html>
+  `);
   ventanaPDF.document.close();
   
   setTimeout(() => {
@@ -334,37 +321,68 @@ window.generarFacturaDigital = function() {
   }, 800);
 }
 
-// ================= 3. ENVIAR WHATSAPP (CON PDF ADJUNTO EN MÓVIL) =================
+// ================= 4. ENVIAR WHATSAPP (CON GENERADOR MÁGICO DE PDF) =================
 window.enviarWhatsApp = async function() {
   if(!ventaActivaParaCompartir) return;
   
+  const btnAction = document.getElementById('btn-wa-action');
+  btnAction.innerHTML = `<i class="fas fa-spinner fa-spin"></i> Preparando archivo...`;
+  
   const venta = ventaActivaParaCompartir;
-  const htmlFactura = construirHTMLFacturaPDF(venta);
-  cerrarModalCompartir();
+  const nombreNegocio = document.getElementById('global-nombre-negocio').textContent || 'TecnoAldy';
+  const nombreArchivo = `Factura_${venta.comprobante}.pdf`;
 
-  // Si estamos en un celular que soporte compartir archivos
-  if (navigator.share) {
-    try {
-      const iframe = document.createElement('iframe');
-      iframe.style.display = 'none';
-      document.body.appendChild(iframe);
-      
-      iframe.contentWindow.document.open();
-      iframe.contentWindow.document.write(htmlFactura);
-      iframe.contentWindow.document.close();
+  // Crear el contenedor temporal para "tomar la foto"
+  const htmlString = construirHTMLFacturaPDF(venta);
+  const tempDiv = document.createElement('div');
+  tempDiv.innerHTML = htmlString;
+  tempDiv.style.position = 'fixed';
+  tempDiv.style.top = '-10000px'; // Escondido del usuario
+  tempDiv.style.left = '0';
+  tempDiv.style.width = '800px'; // Forzar vista de computador
+  document.body.appendChild(tempDiv);
 
-      alert("Para enviar el PDF por WhatsApp:\n\n1. El sistema abrirá la vista de impresión.\n2. Arriba selecciona 'Guardar como PDF' (Save as PDF).\n3. Guárdalo y luego envíaselo al cliente por WhatsApp.");
-      
-      setTimeout(() => {
-        iframe.contentWindow.print();
-        setTimeout(() => document.body.removeChild(iframe), 1000);
-      }, 800);
-      
-    } catch (error) {
-      console.log('Error al intentar compartir:', error);
-      enviarResumenTexto(venta);
+  // Configuración de la "Foto PDF"
+  const opt = {
+    margin:       0,
+    filename:     nombreArchivo,
+    image:        { type: 'jpeg', quality: 0.98 },
+    html2canvas:  { scale: 2, useCORS: true },
+    jsPDF:        { unit: 'in', format: 'letter', orientation: 'portrait' }
+  };
+
+  try {
+    // Fabricar el archivo .pdf
+    const pdfBlob = await html2pdf().set(opt).from(tempDiv).output('blob');
+    document.body.removeChild(tempDiv);
+    
+    // Crear el archivo definitivo
+    const file = new File([pdfBlob], nombreArchivo, { type: 'application/pdf' });
+
+    // ¿El celular permite compartir archivos directamente?
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        cerrarModalCompartir();
+        // Llamar al menú nativo del celular (¡La Magia!)
+        await navigator.share({
+            title: `Factura ${venta.comprobante}`,
+            text: `Hola, te envío la factura de venta de *${nombreNegocio.toUpperCase()}*. ¡Gracias por tu compra!`,
+            files: [file]
+        });
+    } else {
+        // Fallback para PC: se descarga el PDF y luego abre Whatsapp Web
+        alert("En PC o dispositivos no compatibles el archivo PDF se descargará automáticamente, y a continuación serás redirigido a WhatsApp Web para que adjuntes el archivo.");
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(pdfBlob);
+        link.download = nombreArchivo;
+        link.click();
+        
+        cerrarModalCompartir();
+        enviarResumenTexto(venta);
     }
-  } else {
+  } catch (error) {
+    console.error("Error fabricando el PDF:", error);
+    document.body.removeChild(tempDiv);
+    cerrarModalCompartir();
     enviarResumenTexto(venta);
   }
 }
@@ -374,37 +392,7 @@ function enviarResumenTexto(venta) {
   let clienteNombre = venta.cliente;
   if (venta.cliente.includes('(')) clienteNombre = venta.cliente.split(' (')[0];
   
-  let texto = `*🧾 FACTURA DE VENTA*\n`;
-  texto += `*${nombreNegocio.toUpperCase()}*\n\n`;
-  texto += `*Comprobante:* ${venta.comprobante}\n`;
-  texto += `*Fecha:* ${venta.fecha_hora}\n`;
-  texto += `*Cliente:* ${clienteNombre}\n`;
-  texto += `--------------------------------\n`;
-  texto += `*CANT | DESCRIPCIÓN | TOTAL*\n`;
-  texto += `--------------------------------\n`;
-  
-  if (venta.items) {
-    venta.items.forEach(item => {
-      texto += `${item.cantidad}x ${item.nombre}\n`;
-      texto += `   ${formatearMoneda(item.subtotal)}\n`;
-      if(item.observacion) texto += `   📝 ${item.observacion}\n`;
-    });
-  }
-  
-  texto += `--------------------------------\n`;
-  texto += `*TOTAL A PAGAR: ${formatearMoneda(venta.total_venta)}*\n`;
-  texto += `Método de pago: ${venta.metodo_pago}\n`;
-  
-  if (venta.metodo_pago === 'Plataforma (Crédito)') {
-    texto += `Cuota Inicial: ${formatearMoneda(venta.cuota_inicial)}\n`;
-    texto += `Saldo Financiado: ${formatearMoneda(venta.total_venta - venta.cuota_inicial)}\n`;
-  }
-  if (venta.observaciones && venta.observaciones.trim() !== '') {
-    texto += `\n*Observaciones:* ${venta.observaciones}\n`;
-  }
-  
-  texto += `\n✨ _¡Gracias por preferirnos!_ 📱💻\n_(Puedes solicitarnos el comprobante en formato PDF detallado)_`;
-  
+  let texto = `Hola ${clienteNombre}, adjunto te envío la factura de tu compra en *${nombreNegocio.toUpperCase()}*.\n✨ _¡Gracias por preferirnos!_ 📱💻`;
   window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(texto)}`, '_blank');
 }
 
