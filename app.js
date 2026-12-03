@@ -24,7 +24,6 @@ let initialLoad = true;
 let totalGlobalVenta = 0;
 let cuentaRegresivaInterval;
 
-// Control de conexión sin usar rutas con punto (.info) que dan error en Firebase v10
 function actualizarEstadoRed() {
   const isOnline = navigator.onLine;
   if (typeof window.setNetworkBadge === 'function') {
@@ -36,7 +35,6 @@ window.addEventListener('online', actualizarEstadoRed);
 window.addEventListener('offline', actualizarEstadoRed);
 actualizarEstadoRed();
 
-// Obtiene la hora real desde los servidores de Google sin depender del reloj del dispositivo
 async function obtenerHoraServidor(uid) {
   const pingRef = ref(db, `negocios/${uid}/_ping_tiempo`);
   await set(pingRef, serverTimestamp());
@@ -81,12 +79,6 @@ function cargarDesdeCacheLocal() {
     productosReales = JSON.parse(cacheInventario);
     renderizarProductos();
   }
-  
-  const cacheClientes = localStorage.getItem('pos_clientes');
-  if(cacheClientes) {
-    clientesReales = JSON.parse(cacheClientes);
-    renderizarOpcionesClientes();
-  }
 }
 
 function cargarPerfilYProductos() {
@@ -108,8 +100,6 @@ function cargarPerfilYProductos() {
       const nombreGlobalSpan = document.getElementById('global-nombre-negocio');
       if (nombreGlobalSpan) nombreGlobalSpan.textContent = comercioActivo.nombre;
       cargarVendedoresLocales();
-      
-      // Verificar licencia contra la hora real del servidor
       verificarLicencia(data.perfil);
     }
   });
@@ -128,7 +118,7 @@ function cargarPerfilYProductos() {
   });
 }
 
-// ======================== MOTOR DE LICENCIAS (SAAS) ========================
+// ======================== MOTOR DE LICENCIAS VIP (SAAS) ========================
 async function verificarLicencia(perfilDatos) {
   const uid = currentUID || (auth.currentUser && auth.currentUser.uid);
   if (!uid) return;
@@ -137,7 +127,6 @@ async function verificarLicencia(perfilDatos) {
   try {
     serverTime = await obtenerHoraServidor(uid);
   } catch (e) {
-    // Si no hay internet, usamos la mayor hora conocida para evitar trampas atrasando el reloj
     const ultimaHora = Number(localStorage.getItem('pos_ultima_hora_servidor') || 0);
     serverTime = Math.max(Date.now(), ultimaHora);
   }
@@ -145,10 +134,7 @@ async function verificarLicencia(perfilDatos) {
   const licenciaRef = ref(db, `negocios/${uid}/licencia`);
   onValue(licenciaRef, (licSnap) => { 
     const licencia = licSnap.val();
-    if (licencia && licencia.fecha_vencimiento) {
-      localStorage.setItem('pos_licencia_vencimiento', String(licencia.fecha_vencimiento));
-    }
-
+    
     get(ref(db, `negocios/${uid}/inventario`)).then(invSnap => {
       const numProductos = invSnap.exists() ? Object.keys(invSnap.val()).length : 0;
       get(ref(db, `negocios/${uid}/historial`)).then(histSnap => {
@@ -161,79 +147,89 @@ async function verificarLicencia(perfilDatos) {
 
 function procesarEstadoLicencia(licencia, serverTime, numProductos, numVentas, perfilDatos) {
   const modal = document.getElementById('modal-licencia');
-  const titulo = document.getElementById('licencia-titulo');
-  const mensaje = document.getElementById('licencia-mensaje');
-  const cajaAccion = document.getElementById('licencia-accion-caja');
-  const btnCerrar = document.getElementById('btn-cerrar-licencia');
-  const countdownCaja = document.getElementById('licencia-countdown');
-  const btnSoporte = document.getElementById('btn-soporte-licencia');
-  
   if (!modal) return;
 
+  const btnCerrar = document.getElementById('btn-cerrar-licencia');
+  const cajeroNombre = document.getElementById('lic-cajero-nombre');
+  const warningBox = document.getElementById('lic-warning-box');
+  const tituloAlerta = document.getElementById('lic-mensaje-alerta');
+  const textoFecha = document.getElementById('lic-fecha-vencimiento');
+  const paymentSection = document.getElementById('lic-payment-section');
+  const footerAction = document.getElementById('lic-footer-action');
+  const pruebaBox = document.getElementById('lic-prueba-box');
+  const btnStatus = document.getElementById('lic-status-btn');
+  const textoFelicitacion = document.getElementById('lic-felicitacion-texto');
+  
+  // Nombre del cajero dinámico
+  const vendedorNombre = document.getElementById('global-nombre-usuario').textContent.split(' ')[0] || perfilDatos.propietario.split(' ')[0];
+  if(cajeroNombre) cajeroNombre.textContent = vendedorNombre;
+  
   if(document.getElementById('lic-stat-prods')) document.getElementById('lic-stat-prods').textContent = numProductos;
-  if(document.getElementById('lic-stat-ventas')) document.getElementById('lic-stat-ventas').textContent = numVentas;
 
-  // 1. CLIENTE NUEVO SIN LICENCIA
+  // ESTADO 1: NUEVO USUARIO (SIN LICENCIA)
   if (!licencia) {
-      titulo.textContent = "¡Bienvenido a Premium POS!";
-      titulo.style.color = "#10b981";
-      mensaje.textContent = `Hola ${perfilDatos.propietario.split(' ')[0]}, activa tu día de prueba gratuito para empezar a facturar y controlar tu negocio.`;
+      textoFelicitacion.textContent = "¡Bienvenido! Activa tu prueba gratuita para empezar a controlar tu negocio y registrar productos.";
       btnCerrar.style.display = 'none';
-      countdownCaja.style.display = 'none';
-      btnSoporte.style.display = 'none';
-      
-      cajaAccion.innerHTML = `
-          <button onclick="activarPrueba()" style="padding: 15px; background: #0ea5e9; color: white; border: none; border-radius: 8px; width: 100%; font-size: 16px; font-weight: bold; cursor: pointer; transition: 0.2s; box-shadow: 0 4px 10px rgba(14, 165, 233, 0.3);">
-              Activar 24 Horas de Prueba
-          </button>
-      `;
+      warningBox.style.display = 'none';
+      paymentSection.style.display = 'none';
+      footerAction.style.display = 'none';
+      pruebaBox.style.display = 'block';
       modal.style.display = 'flex';
       return;
   }
 
   const tiempoRestante = licencia.fecha_vencimiento - serverTime;
   const diasRestantes = tiempoRestante / (1000 * 60 * 60 * 24);
+  
+  // Formato elegante de Fecha: "02 de Diciembre de 2026"
+  const f = new Date(licencia.fecha_vencimiento);
+  const opcionesMes = { month: 'long' };
+  const mes = new Intl.DateTimeFormat('es-ES', opcionesMes).format(f);
+  textoFecha.textContent = `${f.getDate()} de ${mes.charAt(0).toUpperCase() + mes.slice(1)} de ${f.getFullYear()}`;
 
-  // Más de 1.5 días restantes: licencia al día
+  // ESTADO 2: LICENCIA ACTIVA
   if (diasRestantes > 1.5) {
-      modal.style.display = 'none';
+      if (modal.style.display === 'flex') {
+          // Animación de reactivación si el admin acaba de pagar
+          if(btnStatus) {
+              btnStatus.className = 'lic-status-btn success';
+              btnStatus.innerHTML = '<i class="fas fa-check-circle"></i> ¡Pago realizado!';
+          }
+          setTimeout(() => { modal.style.display = 'none'; }, 2000);
+      } else {
+          modal.style.display = 'none';
+      }
       return;
   }
 
-  // 2. LICENCIA VENCIDA (BLOQUEO TOTAL)
+  // Si no está activa, preparamos la ventana de cobro
+  pruebaBox.style.display = 'none';
+  warningBox.style.display = 'flex';
+  paymentSection.style.display = 'flex';
+  btnStatus.className = 'lic-status-btn pending';
+  btnStatus.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Pendiente de pago...';
+
+  // ESTADO 3: LICENCIA EXPIRADA (BLOQUEO TOTAL)
   if (diasRestantes <= 0) {
-      titulo.textContent = "Licencia Expirada";
-      titulo.style.color = "#e53935";
-      mensaje.innerHTML = `Has registrado <strong>${numProductos} productos</strong> en tu inventario. Por favor realiza el pago de tu mensualidad para reactivar el sistema al instante y seguir llevando el control total.`;
-      btnCerrar.style.display = 'none'; 
+      textoFelicitacion.textContent = "Tu periodo ha terminado. Gracias por tu excelente trabajo.";
+      tituloAlerta.textContent = "Tu licencia ha expirado";
+      tituloAlerta.style.color = "#dc2626";
       
-      cajaAccion.innerHTML = `
-          <div class="qr-caja">
-              <img src="qr-nequi.png" alt="QR Nequi" onerror="this.src='https://i.postimg.cc/tCQV8XzR/qr-nequi.png'">
-          </div>
-          <p style="font-size: 14px; font-weight: bold; color: #333; margin:0;">Nequi Negocios: 302 736 4763</p>
-          <p style="font-size: 18px; font-weight: bold; color: #e53935; margin-top:5px;">Valor: $20.000</p>
-      `;
+      btnCerrar.style.display = 'none'; // No se puede cerrar
+      footerAction.style.display = 'flex';
       modal.style.display = 'flex';
       iniciarCuentaRegresivaSoporte();
       return;
   }
 
-  // 3. AVISO PREVENTIVO (FALTA 1 DÍA)
+  // ESTADO 4: AVISO PREVENTIVO (FALTA 1 DÍA)
   if (diasRestantes > 0 && diasRestantes <= 1.5) {
-      titulo.textContent = "¡Renovación Próxima!";
-      titulo.style.color = "#f59e0b";
-      mensaje.innerHTML = `Has registrado <strong>${numProductos} productos</strong>. Tu licencia vence mañana. Realiza tu pago para no interrumpir tu servicio comercial.`;
-      btnCerrar.style.display = 'block'; 
-      countdownCaja.style.display = 'none';
-      btnSoporte.style.display = 'none';
+      textoFelicitacion.textContent = "Felicitaciones por el excelente trabajo que has realizado en tu negocio.";
+      tituloAlerta.textContent = "Tu licencia está próxima a vencerse";
+      tituloAlerta.style.color = "#dc2626"; // Rojo para la alerta
       
-      cajaAccion.innerHTML = `
-          <div class="qr-caja" style="padding: 5px; margin-bottom: 5px;">
-              <img src="qr-nequi.png" alt="QR Nequi" style="width: 100px; height: 100px;" onerror="this.src='https://i.postimg.cc/tCQV8XzR/qr-nequi.png'">
-          </div>
-          <p style="font-size: 12px; font-weight: bold; color: #333; margin:0;">Nequi: 302 736 4763</p>
-      `;
+      btnCerrar.style.display = 'block'; // Sí puede cerrar
+      footerAction.style.display = 'none'; // No hay cuenta regresiva
       modal.style.display = 'flex';
   }
 }
@@ -251,8 +247,6 @@ window.activarPrueba = async function() {
       fecha_vencimiento: serverTime + unDiaMilisegundos,
       valor_mensualidad: 20000
     });
-    document.getElementById('modal-licencia').style.display = 'none';
-    alert("¡Tu día de prueba ha comenzado! Registra tus productos y haz tu primera venta.");
   } catch (err) {
     alert(`Error activando prueba: ${err.message}`);
   }
@@ -263,24 +257,18 @@ window.cerrarModalLicencia = function() {
 }
 
 function iniciarCuentaRegresivaSoporte() {
-   const countdownCaja = document.getElementById('licencia-countdown');
-   const btnSoporte = document.getElementById('btn-soporte-licencia');
-   countdownCaja.style.display = 'block';
-   btnSoporte.style.display = 'none';
-   
+   const countdownText = document.getElementById('licencia-countdown');
    let tiempo = 180; 
    
    clearInterval(cuentaRegresivaInterval);
    cuentaRegresivaInterval = setInterval(() => {
        tiempo--;
-       const minutos = Math.floor(tiempo / 60).toString().padStart(2, '0');
+       const minutos = Math.floor(tiempo / 60);
        const segundos = (tiempo % 60).toString().padStart(2, '0');
-       countdownCaja.textContent = `Soporte en ${minutos}:${segundos}`;
+       countdownText.textContent = `${minutos}:${segundos}`;
        
        if (tiempo <= 0) {
            clearInterval(cuentaRegresivaInterval);
-           countdownCaja.style.display = 'none';
-           btnSoporte.style.display = 'flex'; 
        }
    }, 1000);
 }
@@ -291,30 +279,28 @@ window.contactarSoporteLicencia = function() {
    window.open(`https://api.whatsapp.com/send?phone=573027364763&text=${encodeURIComponent(texto)}`, '_blank');
 }
 
-// ======================== HERRAMIENTAS DE DESARROLLADOR (SIN RUTAS .info) ========================
+// ======================== HERRAMIENTAS DE DESARROLLADOR ========================
 window.simularLicencia = async function(diasRestantes) {
   const user = auth.currentUser;
-  
-  if (!user) {
-    alert("❌ Error: Firebase aún no ha verificado tu sesión. Espera unos segundos e intenta de nuevo.");
-    return;
-  }
+  if (!user) return alert("❌ Error: Espera a que cargue la sesión.");
   
   try {
     const serverTime = await obtenerHoraServidor(user.uid);
     const tiempoExtra = diasRestantes <= 0 ? -(1000 * 60 * 60 * 24) : (diasRestantes * 24 * 60 * 60 * 1000); 
     
+    // Si le damos 30 días, reseteamos a los usuarios que ni siquiera tenían licencia.
     await set(ref(db, `negocios/${user.uid}/licencia`), {
       estado: diasRestantes <= 0 ? 'suspendida' : 'activa',
       fecha_vencimiento: serverTime + tiempoExtra,
       valor_mensualidad: 20000
     });
-    window.location.reload();
+    if(diasRestantes <= 0 || diasRestantes === 1) window.location.reload();
   } catch (err) {
     alert(`❌ Error al guardar la licencia: ${err.message}`);
   }
 }
 
+// RESTO DEL SISTEMA (Inventario, Ventas, Tirillas)
 function cargarVendedoresLocales() {
   const selectVendedor = document.getElementById('pago-vendedor');
   if (!selectVendedor) return; 

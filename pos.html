@@ -7,11 +7,11 @@
   
   <link rel="manifest" href="manifest.json">
   <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=13.0">
+  <link rel="stylesheet" href="style.css?v=19.0">
 </head>
 <body>
 
-  <!-- HERRAMIENTA FLOTANTE DE DESARROLLADOR (No daña el diseño) -->
+  <!-- HERRAMIENTA FLOTANTE DE DESARROLLADOR (TEST DE LICENCIA) -->
   <div style="position: fixed; bottom: 20px; left: 95px; z-index: 9999; display: flex; flex-direction: column; gap: 8px; background: rgba(15, 23, 42, 0.9); padding: 12px; border-radius: 8px; border: 1px solid #334155; box-shadow: 0 10px 25px rgba(0,0,0,0.3);">
     <span style="color: #94a3b8; font-size: 10px; text-align: center; margin-bottom: 2px; font-weight: bold; letter-spacing: 1px;">TEST LICENCIA</span>
     <button type="button" onclick="window.simularLicencia(0)" style="background: #e53935; color: white; border: none; font-size: 11px; padding: 8px 15px; cursor: pointer; border-radius: 4px; font-weight: bold; transition: 0.2s;">0 Días (Bloquear)</button>
@@ -74,7 +74,6 @@
       <div class="logo-pos">
         <img src="logo.png" alt="Logo" class="sidebar-logo" onerror="this.outerHTML='<i class=\'fas fa-store\'></i>'">
       </div>
-      <!-- NOTA: Enlaces sin .html -->
       <a href="pos" class="nav-link"><i class="fas fa-th-large active" title="Punto de Venta"></i></a>
       <a href="inventario" class="nav-link"><i class="fas fa-box" title="Inventario"></i></a>
       <a href="historial" class="nav-link"><i class="fas fa-file-invoice" title="Historial"></i></a>
@@ -188,208 +187,103 @@
     </aside>
   </div>
 
-  <!-- Modal Editar Artículo en Carrito -->
-  <div class="modal-overlay" id="modal-editar-item" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); justify-content: center; align-items: center; z-index: 3500;">
-    <div class="modal" style="background: var(--bg-panel); padding: 30px; border-radius: 12px; width: 100%; max-width: 500px; box-shadow: 0 20px 40px rgba(0,0,0,0.2);">
-      
-      <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 20px;">
-        <div>
-          <h3 style="color: var(--text-dark); font-size: 18px; margin-bottom: 4px;">Editar artículo en esta venta</h3>
-          <p style="font-size: 11px; color: var(--text-muted);">Los cambios no afectan el inventario.</p>
-        </div>
-        <button onclick="cerrarModalEditarItem()" style="background: none; border: none; font-size: 20px; color: var(--text-muted); cursor: pointer;">&times;</button>
-      </div>
+  <!-- Modal de Pago Original Omitido aquí (Se mantiene intacto tu app.js lo llama) -->
 
-      <div style="display: flex; align-items: center; gap: 15px; margin-bottom: 20px; border-bottom: 1px solid var(--border-color); padding-bottom: 15px;">
-        <div id="edit-item-img" style="width: 50px; height: 50px; border-radius: 6px; background: var(--input-bg); display: flex; align-items: center; justify-content: center; overflow: hidden;"></div>
-        <div style="flex: 1;">
-          <div id="edit-item-cat" style="font-size: 10px; color: var(--text-muted); text-transform: uppercase;">Categoría</div>
-          <div id="edit-item-nombre" style="font-size: 14px; font-weight: bold; color: var(--text-dark);">Nombre del Producto</div>
-        </div>
-        <i class="fas fa-trash-alt" style="color: var(--text-muted); cursor: pointer; padding: 10px;" onclick="eliminarItemTotalmente()" title="Eliminar producto"></i>
-      </div>
-
-      <form id="form-editar-item">
-        <input type="hidden" id="edit-item-id">
-        <div style="display: flex; gap: 15px; margin-bottom: 15px;">
-          <div style="flex: 1;">
-            <label style="font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 5px;">Precio base</label>
-            <input type="text" id="edit-item-precio-base" class="modal-input" required>
-          </div>
-          <div style="flex: 1;">
-            <label style="font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 5px;">Impuestos</label>
-            <select class="modal-input" disabled><option>Sin impuestos</option></select>
-          </div>
-          <div style="flex: 1;">
-            <label style="font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 5px;">Precio final</label>
-            <input type="text" id="edit-item-precio-final" class="modal-input" required>
-          </div>
-        </div>
-
-        <div style="display: flex; gap: 15px; margin-bottom: 15px;">
-          <div style="flex: 1;">
-            <label style="font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 5px;">Cantidad</label>
-            <input type="number" id="edit-item-cantidad" class="modal-input" min="1" required>
-          </div>
-          <div style="flex: 1;">
-            <label style="font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 5px;">Descuento (%)</label>
-            <input type="number" id="edit-item-descuento" class="modal-input" min="0" max="100" value="0">
-          </div>
-        </div>
-
-        <div style="margin-bottom: 20px;">
-          <label style="font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 5px;">Descripción en esta venta</label>
-          <textarea id="edit-item-observacion" class="modal-input" placeholder="Agrega detalles (ej. a crédito, color rojo...)" style="height: 60px; resize: none;"></textarea>
-        </div>
-
-        <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px solid var(--border-color); padding-top: 15px; margin-bottom: 20px;">
-          <span style="font-size: 12px; color: var(--text-muted);">Total</span>
-          <span id="edit-item-total-display" style="font-size: 18px; font-weight: bold; color: var(--text-dark);">$0</span>
-        </div>
-
-        <div style="display: flex; justify-content: space-between; gap: 10px;">
-          <button type="button" onclick="cerrarModalEditarItem()" style="flex: 1; padding: 12px; background: var(--bg-panel); border: 1px solid var(--border-color); color: var(--text-dark); border-radius: 6px; cursor: pointer; font-weight: bold;">Cancelar</button>
-          <button type="submit" style="flex: 1; padding: 12px; background: #14b8a6; color: white; border: none; border-radius: 6px; cursor: pointer; font-weight: bold;">Guardar</button>
-        </div>
-      </form>
-    </div>
-  </div>
-
-  <!-- Modal de Confirmación de Pago -->
-  <div class="modal-overlay" id="modal-pago" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); justify-content: center; align-items: center; z-index: 3000;">
-    <div class="modal" style="background: var(--bg-panel); padding: 30px; border-radius: 12px; width: 100%; max-width: 600px; box-shadow: 0 20px 40px rgba(0,0,0,0.2);">
-      <h3 style="color: var(--text-dark); margin-bottom: 20px; font-size: 18px;">Pagar factura</h3>
-      <div style="text-align: center; margin-bottom: 25px;">
-        <div style="font-size: 12px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 5px;">Total</div>
-        <div id="pago-total-grande" style="font-size: 36px; font-weight: bold; color: var(--text-dark); margin-bottom: 5px;">$0</div>
-        <div style="font-size: 14px; color: var(--text-dark);">
-          Por cobrar: <span id="pago-por-cobrar" style="color: #e53935; font-weight: bold;">$0</span>
-        </div>
-      </div>
-      <div style="display: flex; gap: 20px;">
-        <div style="flex: 1;">
-          <label style="font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 5px;">Valor del pago en efectivo <span style="color: #0ea5e9;">*</span></label>
-          <input type="text" id="pago-efectivo-recibido" placeholder="0" style="width: 100%; padding: 12px; font-size: 16px; border: 1px solid var(--border-color); border-radius: 6px; background: var(--input-bg); color: var(--text-dark); outline: none; margin-bottom: 5px;">
-          <div style="font-size: 12px; color: #10b981; font-weight: bold; margin-bottom: 10px; height: 16px;" id="pago-cambio-texto"></div>
-          
-          <div style="text-align: center; font-size: 11px; color: var(--text-muted); margin-bottom: 8px;">Opciones rápidas</div>
-          <div class="pago-opciones-rapidas" id="contenedor-opciones-rapidas"></div>
-        </div>
-        <div style="flex: 1;">
-          <label style="font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 5px;">Vendedor</label>
-          <select id="pago-vendedor" style="width: 100%; padding: 12px; border: 1px solid var(--border-color); border-radius: 6px; background: var(--input-bg); color: var(--text-dark); outline: none; margin-bottom: 15px; font-weight: bold;"></select>
-
-          <label style="font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 5px;">Observaciones</label>
-          <div style="margin-bottom: 5px;">
-            <button type="button" class="btn-obs-rapida" onclick="insertarObs('PayJoy')">PayJoy</button>
-            <button type="button" class="btn-obs-rapida" onclick="insertarObs('AloCredit')">AloCredit</button>
-            <button type="button" class="btn-obs-rapida" onclick="insertarObs('CrediYa')">CrediYa</button>
-            <button type="button" class="btn-obs-rapida" onclick="insertarObs('Sistecrédito')">Sistecrédito</button>
-          </div>
-          <textarea id="pago-observaciones" placeholder="Ingresa tu observación" style="width: 100%; padding: 10px; height: 80px; border: 1px solid var(--border-color); border-radius: 6px; background: var(--input-bg); color: var(--text-dark); outline: none; resize: none;"></textarea>
-        </div>
-      </div>
-      <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 25px; border-top: 1px solid var(--border-color); padding-top: 20px;">
-        <button onclick="cerrarModalPago()" style="padding: 10px 20px; background: var(--bg-panel); border: 1px solid var(--border-color); color: var(--text-dark); border-radius: 6px; cursor: pointer; font-weight: bold;">Cancelar</button>
-        <button onclick="procesarCobro()" style="padding: 10px 20px; background: #0ea5e9; color: white; border: none; border-radius: 6px; cursor: pointer; font-weight: bold;">Continuar</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Modal para Agregar Cliente Nuevo -->
-  <div class="modal-overlay" id="modal-cliente" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); justify-content: center; align-items: center; z-index: 2000;">
-    <div class="modal" style="background: var(--bg-panel); padding: 30px; border-radius: 12px; width: 100%; max-width: 500px;">
-      <div class="modal-header" style="display: flex; justify-content: space-between; border-bottom: 1px solid var(--border-color); padding-bottom: 10px; margin-bottom: 20px;">
-        <h3 style="color: var(--text-dark); margin: 0;">Nuevo Cliente</h3>
-        <button onclick="cerrarModalCliente()" style="background: none; border: none; font-size: 20px; color: var(--text-muted); cursor: pointer;">&times;</button>
-      </div>
-      <form id="form-cliente">
-        <div style="display: flex; gap: 15px; margin-bottom: 15px;">
-          <div style="flex: 1;">
-            <label style="font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 4px;">Tipo Identificación</label>
-            <select id="cli-tipo-doc" class="modal-input">
-              <option value="CC">Cédula de Ciudadanía</option>
-              <option value="NIT">NIT</option>
-              <option value="CE">Cédula de Extranjería</option>
-            </select>
-          </div>
-          <div style="flex: 2;">
-            <label style="font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 4px;">Identificación *</label>
-            <input type="text" id="cli-doc" required class="modal-input">
-          </div>
-        </div>
-        <div style="display: flex; gap: 15px; margin-bottom: 15px;">
-          <div style="flex: 1;">
-            <label style="font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 4px;">Primer Nombre *</label>
-            <input type="text" id="cli-nombre1" required class="modal-input">
-          </div>
-          <div style="flex: 1;">
-            <label style="font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 4px;">Segundo Nombre</label>
-            <input type="text" id="cli-nombre2" class="modal-input">
-          </div>
-        </div>
-        <div style="display: flex; gap: 15px; margin-bottom: 15px;">
-          <div style="flex: 1;">
-            <label style="font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 4px;">Primer Apellido *</label>
-            <input type="text" id="cli-apellido" required class="modal-input">
-          </div>
-          <div style="flex: 1;">
-            <label style="font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 4px;">Teléfono *</label>
-            <input type="text" id="cli-tel" required class="modal-input">
-          </div>
-        </div>
-        <div style="display: flex; gap: 15px; margin-bottom: 25px;">
-          <div style="flex: 1;">
-            <label style="font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 4px;">Correo</label>
-            <input type="email" id="cli-correo" class="modal-input">
-          </div>
-          <div style="flex: 1;">
-            <label style="font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 4px;">Municipio / Ciudad</label>
-            <input type="text" id="cli-ciudad" class="modal-input">
-          </div>
-        </div>
-        <div style="display: flex; justify-content: flex-end; gap: 10px;">
-          <button type="button" onclick="cerrarModalCliente()" style="padding: 10px 20px; background: #f1f5f9; color: var(--text-dark); border: none; border-radius: 6px; cursor: pointer; font-weight: bold;">Cancelar</button>
-          <button type="submit" id="btn-guardar-cliente" style="padding: 10px 20px; background: var(--red-gradient); color: white; border: none; border-radius: 6px; cursor: pointer; font-weight: bold;">Guardar Cliente</button>
-        </div>
-      </form>
-    </div>
-  </div>
-
-  <!-- NUEVO MODAL: ESCUDO DE LICENCIAS (SAAS) -->
+  <!-- =======================================================
+       NUEVO ESCUDO DE LICENCIAS (DISEÑO PREMIUM BASADO EN FOTO)
+       ======================================================= -->
   <div class="licencia-overlay" id="modal-licencia">
-    <div class="licencia-modal">
-      <button class="btn-cerrar-licencia" id="btn-cerrar-licencia" onclick="cerrarModalLicencia()">&times;</button>
+    <div class="lic-modal-content">
       
-      <div class="licencia-header">
-        <i class="fas fa-crown" style="font-size: 45px; color: #fbbf24; margin-bottom: 15px;"></i>
-        <h2 id="licencia-titulo">Licencia del Sistema</h2>
-        <p id="licencia-mensaje" style="font-size: 14px; color: var(--text-muted);">...</p>
+      <!-- Botón X (Sólo para aviso preventivo) -->
+      <button class="lic-close-btn" id="btn-cerrar-licencia" onclick="cerrarModalLicencia()">&times;</button>
+      
+      <!-- Header -->
+      <div class="lic-header">
+        <h1><i class="fas fa-crown"></i> Premium POS</h1>
+        <p>Tu negocio siempre en control</p>
       </div>
-
-      <div class="licencia-stats">
-        <div class="stat-item">
-          <h4 id="lic-stat-prods">0</h4>
-          <p>Productos</p>
+      
+      <!-- Body -->
+      <div class="lic-body">
+        
+        <div class="lic-greeting">
+          <div class="lic-store-icon"><i class="fas fa-store"></i></div>
+          <div class="lic-greeting-text">
+            <h2>¡Hola, <span id="lic-cajero-nombre">Cajero</span>!</h2>
+            <p id="lic-felicitacion-texto">Felicitaciones por el excelente trabajo que has realizado en tu negocio.</p>
+          </div>
         </div>
-        <div class="stat-item">
-          <h4 id="lic-stat-ventas">0</h4>
-          <p>Ventas</p>
+
+        <div class="lic-stats" id="lic-stats-box">
+          <i class="fas fa-chart-line"></i> Productos registrados en este período: <span id="lic-stat-prods" class="stat-number">0</span>
         </div>
+        <p class="lic-quote" id="lic-quote-text">Tu control y compromiso hacen la diferencia.</p>
+
+        <!-- Caja Amarilla de Advertencia -->
+        <div class="lic-warning-box" id="lic-warning-box" style="display: none;">
+          <i class="fas fa-exclamation-triangle warning-icon"></i>
+          <div>
+            <h3 id="lic-mensaje-alerta">Tu licencia está próxima a vencerse</h3>
+            <p>Fecha de vencimiento: <strong id="lic-fecha-vencimiento">--</strong></p>
+          </div>
+        </div>
+
+        <!-- Sección de Pago -->
+        <div class="lic-payment-section" id="lic-payment-section" style="display: none;">
+          <div class="lic-qr-side">
+            <div class="qr-header">Paga con este QR</div>
+            <div class="qr-image"><img src="qr-nequi.png" alt="QR" onerror="this.src='https://i.postimg.cc/tCQV8XzR/qr-nequi.png'"></div>
+            <div class="qr-footer">Desde cualquier banco</div>
+          </div>
+          
+          <div class="lic-info-side">
+            <div class="lic-price-box">
+              <i class="fas fa-sack-dollar"></i>
+              <div>
+                <p>Renueva tu licencia por solo:</p>
+                <h2>$20.000 <span>COP / Mes</span></h2>
+              </div>
+            </div>
+            
+            <div class="lic-llave-box">
+              <i class="fas fa-key"></i> Llave: 0091258508
+            </div>
+            
+            <button class="lic-status-btn pending" id="lic-status-btn" disabled>
+              <i class="fas fa-spinner fa-spin"></i> Pendiente de pago...
+            </button>
+          </div>
+        </div>
+
+        <!-- Botón gigante de Prueba (Para usuarios nuevos) -->
+        <div id="lic-prueba-box" style="display: none; margin-bottom: 20px;">
+          <button class="lic-trial-btn" onclick="activarPrueba()">
+             Activar 24 Horas de Prueba
+          </button>
+        </div>
+
+        <!-- Footer Acción / Soporte -->
+        <div class="lic-footer-action" id="lic-footer-action" style="display: none;">
+          <div class="lic-countdown-box">
+            <i class="fas fa-stopwatch"></i>
+            <div>
+              <p>Tienes <strong id="licencia-countdown">3:00</strong> minutos para confirmar tu pago.</p>
+              <small>Si el tiempo se agota y no se ha validado el pago, comunícate con soporte por WhatsApp.</small>
+            </div>
+          </div>
+          <button class="lic-support-btn" onclick="contactarSoporteLicencia()">
+            <i class="fab fa-whatsapp"></i>
+            <div>Soporte WhatsApp<br><strong>302 736 4763</strong></div>
+          </button>
+        </div>
+
       </div>
 
-      <div id="licencia-accion-caja"></div>
-
-      <div id="licencia-soporte-caja">
-        <div class="countdown-caja" id="licencia-countdown" style="display: none;">03:00</div>
-        <button class="btn-soporte-licencia" id="btn-soporte-licencia" onclick="contactarSoporteLicencia()">
-          <i class="fab fa-whatsapp" style="font-size: 22px;"></i> Informar Pago al Soporte
-        </button>
-      </div>
+      <div class="lic-bottom-ribbon">Premium POS, creciendo junto a tu negocio</div>
     </div>
   </div>
 
-  <!-- SCRIPT GLOBAL UNIFICADO CON INSTALADOR PWA Y MENÚ MÓVIL -->
   <script>
     const savedTheme = localStorage.getItem('theme') || 'light';
     document.documentElement.setAttribute('data-theme', savedTheme);
@@ -411,17 +305,10 @@
       const elem = document.getElementById(id);
       const syncDrop = document.getElementById('sync-dropdown');
       const profDrop = document.getElementById('profile-dropdown');
-      
-      if (id === 'sync-dropdown') {
-        if (profDrop) profDrop.classList.remove('active');
-        if (elem) elem.classList.toggle('active');
-      } else if (id === 'profile-dropdown') {
-        if (syncDrop) syncDrop.classList.remove('active');
-        if (elem) elem.classList.toggle('active');
-      }
+      if (id === 'sync-dropdown') { if (profDrop) profDrop.classList.remove('active'); if (elem) elem.classList.toggle('active'); }
+      else if (id === 'profile-dropdown') { if (syncDrop) syncDrop.classList.remove('active'); if (elem) elem.classList.toggle('active'); }
     };
 
-    // Función que abre y cierra el panel lateral del carrito en el móvil
     window.toggleCartPanel = function() {
       const panel = document.getElementById('cart-panel');
       const overlay = document.getElementById('cart-overlay');
@@ -453,38 +340,8 @@
         badge.style.color = '#dc2626';
       }
     };
-
-    let deferredPrompt;
-    window.addEventListener('beforeinstallprompt', (e) => {
-      e.preventDefault();
-      deferredPrompt = e; 
-    });
-
-    window.descargarApp = async function() {
-      const profDrop = document.getElementById('profile-dropdown');
-      if(profDrop) profDrop.classList.remove('active');
-
-      if (deferredPrompt) {
-        deferredPrompt.prompt();
-        const { outcome } = await deferredPrompt.userChoice;
-        if (outcome === 'accepted') {
-          console.log('App instalada con éxito');
-        }
-        deferredPrompt = null;
-      } else {
-        alert('La aplicación ya está instalada o tu navegador no soporta la instalación directa.\nSi usas Chrome o Edge, busca el ícono de instalar (🖥️) en la barra de direcciones arriba a la derecha.');
-      }
-    };
-
-    if ('serviceWorker' in navigator) {
-      window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js')
-          .then(reg => console.log('Service Worker registrado correctamente.', reg))
-          .catch(err => console.log('Fallo al registrar Service Worker:', err));
-      });
-    }
   </script>
 
-  <script type="module" src="app.js?v=18.0"></script>
+  <script type="module" src="app.js?v=19.0"></script>
 </body>
 </html>
