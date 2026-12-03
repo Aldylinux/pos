@@ -45,6 +45,7 @@ setPersistence(auth, browserLocalPersistence).then(() => {
       cargarPerfilYProductos(); 
       cargarClientes();
     } else {
+      // CORRECCIÓN: Redirección segura a la raíz del sitio
       if (!initialLoad) window.location.replace('/');
       else setTimeout(() => { if(!auth.currentUser) window.location.replace('/'); }, 1000);
     }
@@ -92,7 +93,7 @@ function cargarPerfilYProductos() {
       if (nombreGlobalSpan) nombreGlobalSpan.textContent = comercioActivo.nombre;
       cargarVendedoresLocales();
       
-      // AL INICIAR, VERIFICAMOS LA LICENCIA CON LA HORA REAL DE INTERNET
+      // VERIFICAMOS LA LICENCIA
       verificarLicencia(data.perfil);
     }
   });
@@ -115,18 +116,15 @@ function cargarPerfilYProductos() {
 let cuentaRegresivaInterval;
 
 function verificarLicencia(perfilDatos) {
-  // Conectar con el reloj oficial de Firebase para evitar trampas en Windows/Android
   const offsetRef = ref(db, ".info/serverTimeOffset");
   get(offsetRef).then(snap => {
      const offset = snap.val() || 0;
      const serverTime = new Date().getTime() + offset;
      
-     // Leemos la licencia (usando onValue para que el desbloqueo sea instantáneo si pagó)
      const licenciaRef = ref(db, `negocios/${currentUID}/licencia`);
      onValue(licenciaRef, (licSnap) => { 
         const licencia = licSnap.val();
         
-        // Buscamos cuántos productos y ventas tiene para mostrarlo en el aviso
         get(ref(db, `negocios/${currentUID}/inventario`)).then(invSnap => {
             const numProductos = invSnap.exists() ? Object.keys(invSnap.val()).length : 0;
             get(ref(db, `negocios/${currentUID}/historial`)).then(histSnap => {
@@ -147,10 +145,11 @@ function procesarEstadoLicencia(licencia, serverTime, numProductos, numVentas, p
   const countdownCaja = document.getElementById('licencia-countdown');
   const btnSoporte = document.getElementById('btn-soporte-licencia');
   
+  if (!modal) return; // Si no está en la página, no hacemos nada
+
   if(document.getElementById('lic-stat-prods')) document.getElementById('lic-stat-prods').textContent = numProductos;
   if(document.getElementById('lic-stat-ventas')) document.getElementById('lic-stat-ventas').textContent = numVentas;
 
-  // 1. SIN LICENCIA (CLIENTE TOTALMENTE NUEVO)
   if (!licencia) {
       titulo.textContent = "¡Bienvenido a Premium POS!";
       titulo.style.color = "#10b981";
@@ -171,18 +170,16 @@ function procesarEstadoLicencia(licencia, serverTime, numProductos, numVentas, p
   const tiempoRestante = licencia.fecha_vencimiento - serverTime;
   const diasRestantes = tiempoRestante / (1000 * 60 * 60 * 24);
 
-  // Si le quedan más de 1 día y medio, lo dejamos trabajar tranquilo
   if (diasRestantes > 1.5) {
       modal.style.display = 'none';
       return;
   }
 
-  // 2. LICENCIA VENCIDA (BLOQUEO TOTAL CERO TRAMPAS)
   if (diasRestantes <= 0) {
       titulo.textContent = "Licencia Expirada";
       titulo.style.color = "#e53935";
       mensaje.innerHTML = `Has registrado <strong>${numProductos} productos</strong> en tu inventario. Por favor realiza el pago de tu mensualidad para reactivar el sistema al instante y seguir llevando el control total.`;
-      btnCerrar.style.display = 'none'; // El usuario no puede cerrar la ventana
+      btnCerrar.style.display = 'none'; 
       
       cajaAccion.innerHTML = `
           <div class="qr-caja">
@@ -196,12 +193,11 @@ function procesarEstadoLicencia(licencia, serverTime, numProductos, numVentas, p
       return;
   }
 
-  // 3. AVISO PREVENTIVO (FALTA 1 DÍA PARA EL CORTE)
   if (diasRestantes > 0 && diasRestantes <= 1.5) {
       titulo.textContent = "¡Renovación Próxima!";
       titulo.style.color = "#f59e0b";
       mensaje.innerHTML = `Has registrado <strong>${numProductos} productos</strong>. Tu licencia vence mañana. Realiza tu pago para no interrumpir tu servicio comercial.`;
-      btnCerrar.style.display = 'block'; // Sí puede cerrarla para seguir vendiendo hoy
+      btnCerrar.style.display = 'block'; 
       countdownCaja.style.display = 'none';
       btnSoporte.style.display = 'none';
       
@@ -243,7 +239,7 @@ function iniciarCuentaRegresivaSoporte() {
    countdownCaja.style.display = 'block';
    btnSoporte.style.display = 'none';
    
-   let tiempo = 180; // 3 minutos exactamente
+   let tiempo = 180; 
    
    clearInterval(cuentaRegresivaInterval);
    cuentaRegresivaInterval = setInterval(() => {
@@ -255,7 +251,7 @@ function iniciarCuentaRegresivaSoporte() {
        if (tiempo <= 0) {
            clearInterval(cuentaRegresivaInterval);
            countdownCaja.style.display = 'none';
-           btnSoporte.style.display = 'flex'; // Muestra el botón de Whatsapp
+           btnSoporte.style.display = 'flex'; 
        }
    }, 1000);
 }
@@ -263,8 +259,32 @@ function iniciarCuentaRegresivaSoporte() {
 window.contactarSoporteLicencia = function() {
    const nombreNegocio = document.getElementById('global-nombre-negocio').textContent || 'Mi Negocio';
    const texto = `Hola Soporte (Aldibier), mi negocio es *${nombreNegocio}*. Ya realicé el pago de mi licencia mensual de $20.000 para que me activen el sistema por favor.`;
-   // Chat directo a tu número
    window.open(`https://api.whatsapp.com/send?phone=573027364763&text=${encodeURIComponent(texto)}`, '_blank');
+}
+
+// ======================== HERRAMIENTAS DE DESARROLLADOR (TEST DE LICENCIA) ========================
+// Asegurarnos de que la función global está siempre disponible
+window.simularLicencia = function(diasRestantes) {
+  if (!currentUID) {
+    alert("Espera a que cargue el perfil antes de probar.");
+    return;
+  }
+  
+  const offsetRef = ref(db, ".info/serverTimeOffset");
+  get(offsetRef).then(snap => {
+     const serverTime = new Date().getTime() + (snap.val() || 0);
+     
+     const tiempoExtra = diasRestantes <= 0 ? -(1000 * 60 * 60 * 2) : (diasRestantes * 24 * 60 * 60 * 1000); 
+     
+     set(ref(db, `negocios/${currentUID}/licencia`), {
+         estado: diasRestantes <= 0 ? 'suspendida' : 'activa',
+         fecha_vencimiento: serverTime + tiempoExtra,
+         valor_mensualidad: 20000
+     }).then(() => {
+         alert(`¡Magia! Licencia ajustada a ${diasRestantes} días en Firebase. La página se recargará.`);
+         window.location.reload();
+     });
+  });
 }
 
 function cargarVendedoresLocales() {
@@ -796,25 +816,8 @@ async function sincronizarVentasOffline() {
   alert("Las ventas sin conexión se han sincronizado con el servidor.");
 }
 
-function cerrarSesion(e) { if(e) e.preventDefault(); signOut(auth).then(() => window.location.replace('index.html')); }
-window.cerrarSesion = cerrarSesion;
-
-// ======================== HERRAMIENTAS DE DESARROLLADOR (TEST DE LICENCIA) ========================
-window.simularLicencia = function(diasRestantes) {
-  const offsetRef = ref(db, ".info/serverTimeOffset");
-  get(offsetRef).then(snap => {
-     const serverTime = new Date().getTime() + (snap.val() || 0);
-     
-     // Si son 0 días, le restamos 2 horas para que quede 100% vencida en el pasado
-     const tiempoExtra = diasRestantes <= 0 ? -(1000 * 60 * 60 * 2) : (diasRestantes * 24 * 60 * 60 * 1000); 
-     
-     set(ref(db, `negocios/${currentUID}/licencia`), {
-         estado: diasRestantes <= 0 ? 'suspendida' : 'activa',
-         fecha_vencimiento: serverTime + tiempoExtra,
-         valor_mensualidad: 20000
-     }).then(() => {
-         alert(`¡Magia! Licencia ajustada a ${diasRestantes} días en Firebase. La página se recargará.`);
-         window.location.reload();
-     });
-  });
-}
+// CORRECCIÓN: REDIRECCIÓN AL SALIR DE SESIÓN (Evita el ERR_FAILED)
+window.cerrarSesion = function(e) { 
+    if(e) e.preventDefault(); 
+    signOut(auth).then(() => window.location.replace('/')); 
+} 
