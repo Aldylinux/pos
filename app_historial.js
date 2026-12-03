@@ -1,6 +1,6 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
 import { getAuth, onAuthStateChanged, signOut, setPersistence, browserLocalPersistence } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
-import { getDatabase, ref, onValue } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
+import { getDatabase, ref, onValue, remove, get } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyAp6jTYjesCK55QFi-fk-T-f5ENBAbp5iY",
@@ -14,6 +14,20 @@ const firebaseConfig = {
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getDatabase(app);
+
+// ====== SISTEMA DE ROLES ======
+if (!localStorage.getItem('pos_rol')) localStorage.setItem('pos_rol', 'cajero');
+const currentRol = localStorage.getItem('pos_rol');
+
+function actualizarUIPorRol() {
+  if (currentRol === 'admin') {
+    const cajaCajero = document.getElementById('rol-cajero-box');
+    const cajaAdmin = document.getElementById('rol-admin-box');
+    if(cajaCajero) cajaCajero.style.display = 'none';
+    if(cajaAdmin) cajaAdmin.style.display = 'block';
+  }
+  // No ocultamos el resumen de caja porque nos confirmaste que el cajero sí debe verlo
+}
 
 const connectedRef = ref(db, ".info/connected");
 onValue(connectedRef, (snap) => {
@@ -38,6 +52,8 @@ setPersistence(auth, browserLocalPersistence).then(() => {
       initialLoad = false;
       const correoUsuarioSpan = document.getElementById('global-correo-usuario');
       if(correoUsuarioSpan) correoUsuarioSpan.textContent = user.email;
+      
+      actualizarUIPorRol();
       cargarHistorial();
     } else {
       if (!initialLoad) window.location.replace('/');
@@ -97,6 +113,12 @@ function renderizarTablaYCuadre() {
       totalCaja += venta.total;
       contadorComprobantes++;
 
+      // BOTÓN ELIMINAR SOLO VISIBLE PARA EL DUEÑO (ADMIN)
+      let btnEliminarHTML = '';
+      if (currentRol === 'admin') {
+          btnEliminarHTML = `<button class="btn-reimprimir" style="color: #e53935; border-color: #fee2e2; background: #fef2f2;" onclick="eliminarFactura('${venta.id}', '${venta.comprobante}')" title="Eliminar Factura Permanentemente"><i class="fas fa-trash-alt"></i></button>`;
+      }
+
       const tr = document.createElement('tr');
       tr.innerHTML = `
         <td><strong>${venta.comprobante}</strong></td>
@@ -108,6 +130,7 @@ function renderizarTablaYCuadre() {
           <div style="display: flex; gap: 8px;">
             <button class="btn-reimprimir" onclick="reimprimirVenta('${venta.id}')" title="Reimprimir (80mm)"><i class="fas fa-print"></i></button>
             <button class="btn-reimprimir" style="color: #ea580c; border-color: #ffedd5; background: #fff7ed;" onclick="abrirModalCompartir('${venta.id}')" title="Opciones de Factura"><i class="fas fa-share-square"></i> Factura</button>
+            ${btnEliminarHTML}
           </div>
         </td>
       `;
@@ -124,6 +147,32 @@ function renderizarTablaYCuadre() {
 
 if (inputFecha) inputFecha.addEventListener('change', renderizarTablaYCuadre);
 
+// ================= ELIMINAR FACTURA (SOLO ADMIN) =================
+window.eliminarFactura = function(idVenta, comprobante) {
+  if (window.Swal) {
+    Swal.fire({
+      title: `¿Eliminar factura ${comprobante}?`,
+      text: "Se borrará del historial permanentemente. (No devuelve el stock de los productos automáticamente)",
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: '#e53935',
+      cancelButtonColor: '#64748b',
+      confirmButtonText: 'Sí, eliminar',
+      cancelButtonText: 'Cancelar'
+    }).then((result) => {
+      if (result.isConfirmed) {
+        remove(ref(db, `negocios/${currentUID}/historial/${idVenta}`)).then(() => {
+           Swal.fire({icon: 'success', title: 'Eliminada', text: 'La factura fue eliminada.', timer: 1500, showConfirmButton: false});
+        });
+      }
+    });
+  } else {
+    if(confirm(`¿Seguro que deseas eliminar la factura ${comprobante} permanentemente?`)) {
+        remove(ref(db, `negocios/${currentUID}/historial/${idVenta}`));
+    }
+  }
+}
+
 // ================= REIMPRESIÓN TÉRMICA (80mm B/N) =================
 window.reimprimirVenta = function(idVenta) {
   const venta = historialVentas.find(v => v.id === idVenta);
@@ -136,7 +185,8 @@ window.reimprimirVenta = function(idVenta) {
       ventanaImpresion.close();
     }, 500);
   } else {
-    Swal.fire({ icon: 'error', title: 'Oops...', text: 'El formato de este recibo no se pudo recuperar.', confirmButtonColor: '#ea580c' });
+    if(window.Swal) Swal.fire({ icon: 'error', title: 'Oops...', text: 'El formato de este recibo no se pudo recuperar.', confirmButtonColor: '#ea580c' });
+    else alert('El formato de este recibo no se pudo recuperar.');
   }
 }
 
@@ -319,7 +369,8 @@ window.generarFacturaDigital = async function() {
     const pdfUrl = URL.createObjectURL(pdfBlob);
     window.open(pdfUrl, '_blank');
   } catch (error) {
-    Swal.fire({ icon: 'error', title: 'Error', text: 'Hubo un error abriendo la factura.', confirmButtonColor: '#ea580c' });
+    if(window.Swal) Swal.fire({ icon: 'error', title: 'Error', text: 'Hubo un error abriendo la factura.', confirmButtonColor: '#ea580c' });
+    else alert('Hubo un error abriendo la factura.');
   }
   
   btnAction.innerHTML = textoOriginal;
@@ -349,12 +400,7 @@ window.enviarWhatsApp = async function() {
             files: [file]
         });
     } else {
-        Swal.fire({ 
-          icon: 'info', 
-          title: 'Descarga Iniciada', 
-          text: 'En PC el archivo se descargará, luego se abrirá WhatsApp para que lo adjuntes manualmente.', 
-          confirmButtonColor: '#25D366' 
-        });
+        if (window.Swal) Swal.fire({ icon: 'info', title: 'Descarga Iniciada', text: 'En PC el archivo se descargará, luego se abrirá WhatsApp para que lo adjuntes manualmente.', confirmButtonColor: '#25D366' });
         const link = document.createElement('a');
         link.href = URL.createObjectURL(pdfBlob);
         link.download = nombreArchivo;
@@ -388,18 +434,59 @@ function formatearMoneda(valor) {
 window.cerrarSesion = function(e) { 
   if(e) e.preventDefault(); 
   
-  Swal.fire({
-    title: '¿Cerrar sesión?',
-    text: "Tendrás que volver a ingresar tus credenciales.",
-    icon: 'question',
-    showCancelButton: true,
-    confirmButtonColor: '#ef4444',
-    cancelButtonColor: '#64748b',
-    confirmButtonText: 'Sí, salir',
-    cancelButtonText: 'Cancelar'
-  }).then((result) => {
-    if (result.isConfirmed) {
+  if (window.Swal) {
+    Swal.fire({
+      title: '¿Cerrar sesión?',
+      text: "Tendrás que volver a ingresar tus credenciales.",
+      icon: 'question',
+      showCancelButton: true,
+      confirmButtonColor: '#ef4444',
+      cancelButtonColor: '#64748b',
+      confirmButtonText: 'Sí, salir',
+      cancelButtonText: 'Cancelar'
+    }).then((result) => {
+      if (result.isConfirmed) {
+        signOut(auth).then(() => window.location.replace('/'));
+      }
+    });
+  } else {
+    if(confirm('¿Seguro que deseas cerrar sesión?')) {
       signOut(auth).then(() => window.location.replace('/'));
     }
+  }
+}
+
+// ====== LOGICA DE PIN DE DESBLOQUEO ======
+if (!localStorage.getItem('pos_rol')) localStorage.setItem('pos_rol', 'cajero');
+
+window.desbloquearAdmin = async function() {
+  const { value: pin } = await Swal.fire({
+    title: 'Acceso de Dueño',
+    input: 'password',
+    inputLabel: 'Ingresa tu PIN Maestro de 4 dígitos',
+    inputPlaceholder: 'Por defecto: 1234',
+    inputAttributes: { maxlength: 4, autocapitalize: 'off', autocorrect: 'off' },
+    showCancelButton: true,
+    confirmButtonText: 'Desbloquear',
+    cancelButtonText: 'Cancelar',
+    confirmButtonColor: '#10b981'
   });
+
+  if (pin) {
+    const perfilRef = ref(db, `negocios/${currentUID}/perfil/pin_admin`); 
+    get(perfilRef).then(snap => {
+      const pinReal = snap.exists() ? String(snap.val()) : "1234";
+      if (pin === pinReal) {
+        localStorage.setItem('pos_rol', 'admin');
+        Swal.fire({ icon: 'success', title: 'Modo Dueño Activado', text: 'Tienes control total del sistema.', timer: 1500, showConfirmButton: false }).then(() => window.location.reload());
+      } else {
+        Swal.fire({ icon: 'error', title: 'PIN Incorrecto', text: 'El código ingresado no es válido.', confirmButtonColor: '#e53935' });
+      }
+    });
+  }
+}
+
+window.bloquearCajero = function() {
+  localStorage.setItem('pos_rol', 'cajero');
+  window.location.reload();
 }

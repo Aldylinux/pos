@@ -283,3 +283,53 @@ select.cat-btn option { background: var(--bg-panel); color: var(--text-dark); fo
   .lic-footer-action { flex-direction: column; gap: 15px; }
   .lic-countdown-box { flex-direction: column; text-align: center; gap: 5px; }
 }
+
+/* =======================================================
+   ESTILOS NUEVOS PARA EL PANEL DE MANDO Y AJUSTES (SAAS)
+   ======================================================= */
+
+/* Pestañas (Tabs) */
+.panel-tabs { display: flex; gap: 15px; margin-bottom: 25px; border-bottom: 1px solid var(--border-color); padding-bottom: 10px; }
+.tab-btn { background: none; border: none; font-size: 15px; color: var(--text-muted); font-weight: 600; cursor: pointer; padding: 10px 15px; border-radius: 8px; transition: 0.2s; display: flex; align-items: center; gap: 8px; }
+.tab-btn:hover { background: var(--input-bg); color: var(--text-dark); }
+.tab-btn.active { background: #e0f2fe; color: #0284c7; }
+.tab-content { animation: fadeIn 0.3s ease; }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+
+/* Tarjetas del Dashboard (Estilo Alegra) */
+.dashboard-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 20px; margin-bottom: 30px; }
+.dash-card { background: var(--bg-panel); border: 1px solid var(--border-color); border-radius: 12px; padding: 20px; display: flex; align-items: flex-start; gap: 15px; box-shadow: 0 4px 6px rgba(0,0,0,0.02); transition: 0.3s; }
+.dash-card:hover { transform: translateY(-3px); box-shadow: 0 10px 15px rgba(0,0,0,0.05); }
+.dash-icon { width: 45px; height: 45px; border-radius: 10px; background: #dcfce7; color: #10b981; display: flex; align-items: center; justify-content: center; font-size: 20px; flex-shrink: 0; }
+.dash-info h4 { font-size: 12px; color: var(--text-muted); font-weight: 600; text-transform: uppercase; margin-bottom: 5px; }
+.dash-info h2 { font-size: 22px; color: var(--text-dark); margin-bottom: 8px; }
+.trend { font-size: 11px; font-weight: 600; padding: 3px 6px; border-radius: 4px; display: inline-flex; align-items: center; gap: 4px; }
+.trend.up { background: #dcfce7; color: #15803d; }
+.trend.down { background: #fee2e2; color: #b91c1c; }
+.trend.normal { background: var(--input-bg); color: var(--text-muted); }
+
+/* Gráfica */
+.chart-container { background: var(--bg-panel); border: 1px solid var(--border-color); border-radius: 12px; padding: 25px; box-shadow: 0 4px 6px rgba(0,0,0,0.02); }
+
+/* Formulario de Ajustes */
+.settings-container { background: var(--bg-panel); border: 1px solid var(--border-color); border-radius: 12px; padding: 30px; box-shadow: 0 4px 6px rgba(0,0,0,0.02); }
+.settings-section { margin-bottom: 30px; padding-bottom: 25px; border-bottom: 1px solid var(--border-color); }
+.settings-section h3 { font-size: 16px; color: var(--text-dark); margin-bottom: 20px; display: flex; align-items: center; gap: 10px; }
+.settings-section h3 i { color: #0ea5e9; }
+.form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 20px; }
+.btn-principal { background: #0ea5e9; color: white; border: none; border-radius: 8px; cursor: pointer; font-weight: bold; transition: 0.2s; font-size: 14px; }
+.btn-principal:hover { background: #0284c7; }
+.btn-secundario { background: var(--input-bg); color: var(--text-dark); border: 1px solid var(--border-color); border-radius: 8px; padding: 10px 15px; cursor: pointer; font-weight: 600; font-size: 13px; transition: 0.2s; }
+.btn-secundario:hover { background: var(--border-color); }
+
+/* Adaptación celular para el Panel */
+@media (max-width: 768px) {
+  .panel-tabs { overflow-x: auto; white-space: nowrap; padding-bottom: 15px; margin-bottom: 15px; }
+  .dashboard-grid { grid-template-columns: 1fr 1fr; gap: 12px; }
+  .dash-card { flex-direction: column; align-items: center; text-align: center; padding: 15px; }
+  .dash-info h2 { font-size: 18px; }
+  .settings-container { padding: 15px; }
+}
+@media (max-width: 450px) {
+  .dashboard-grid { grid-template-columns: 1fr; }
+}

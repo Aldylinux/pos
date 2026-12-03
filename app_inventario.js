@@ -15,7 +15,7 @@ const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getDatabase(app);
 
-// ======================== DETECTOR DE RED REAL (FIREBASE) ========================
+// ======================== DETECTOR DE RED REAL ========================
 const connectedRef = dbRef(db, ".info/connected");
 onValue(connectedRef, (snap) => {
   if (typeof window.setNetworkBadge === 'function') {
@@ -27,6 +27,36 @@ let currentUID = null;
 let initialLoad = true;
 let productosInventario = []; 
 
+// === BLOQUEO DE SEGURIDAD PARA INVENTARIO ===
+if (!localStorage.getItem('pos_rol')) localStorage.setItem('pos_rol', 'cajero');
+const currentRol = localStorage.getItem('pos_rol');
+
+function actualizarUIPorRol() {
+  if (currentRol === 'admin') {
+    const cajaCajero = document.getElementById('rol-cajero-box');
+    const cajaAdmin = document.getElementById('rol-admin-box');
+    if(cajaCajero) cajaCajero.style.display = 'none';
+    if(cajaAdmin) cajaAdmin.style.display = 'block';
+  }
+}
+
+if (currentRol !== 'admin') {
+  if (window.Swal) {
+    Swal.fire({
+      icon: 'error',
+      title: 'Acceso Restringido',
+      text: 'Solo el dueño del negocio puede acceder y modificar el inventario.',
+      confirmButtonColor: '#e53935',
+      allowOutsideClick: false
+    }).then(() => {
+      window.location.replace('pos'); 
+    });
+  } else {
+    alert('Acceso Restringido: Solo el dueño puede ver el inventario.');
+    window.location.replace('pos');
+  }
+}
+
 setPersistence(auth, browserLocalPersistence).then(() => {
   onAuthStateChanged(auth, (user) => {
     if (user) {
@@ -36,8 +66,12 @@ setPersistence(auth, browserLocalPersistence).then(() => {
       const correoUsuarioSpan = document.getElementById('global-correo-usuario');
       if(correoUsuarioSpan) correoUsuarioSpan.textContent = user.email;
       
-      cargarPerfilNegocio();
-      cargarInventario();
+      actualizarUIPorRol();
+      
+      if (currentRol === 'admin') {
+        cargarPerfilNegocio();
+        cargarInventario();
+      }
     } else {
       if (!initialLoad) {
           window.location.replace('/');
@@ -195,12 +229,8 @@ document.getElementById('form-producto').addEventListener('submit', async (e) =>
   e.preventDefault();
   
   if (!navigator.onLine) {
-    Swal.fire({
-      icon: 'error',
-      title: 'Sin conexión',
-      text: 'No puedes guardar productos sin conexión a internet.',
-      confirmButtonColor: '#e53935'
-    });
+    if (window.Swal) Swal.fire({ icon: 'error', title: 'Sin conexión', text: 'No puedes guardar productos sin conexión a internet.', confirmButtonColor: '#e53935' });
+    else alert('No puedes guardar productos sin conexión a internet.');
     return;
   }
 
@@ -236,22 +266,13 @@ document.getElementById('form-producto').addEventListener('submit', async (e) =>
     
     cerrarModal();
     
-    Swal.fire({
-      icon: 'success',
-      title: '¡Guardado!',
-      text: 'El producto se guardó correctamente.',
-      showConfirmButton: false,
-      timer: 1500
-    });
+    if (window.Swal) Swal.fire({ icon: 'success', title: '¡Guardado!', text: 'El producto se guardó correctamente.', showConfirmButton: false, timer: 1500 });
+    else alert('El producto se guardó correctamente.');
 
   } catch (error) {
     console.error("Error al guardar:", error);
-    Swal.fire({
-      icon: 'error',
-      title: 'Error',
-      text: 'Hubo un error al guardar el producto.',
-      confirmButtonColor: '#e53935'
-    });
+    if (window.Swal) Swal.fire({ icon: 'error', title: 'Error', text: 'Hubo un error al guardar el producto.', confirmButtonColor: '#e53935' });
+    else alert('Hubo un error al guardar el producto.');
   } finally {
     btnGuardar.textContent = "Guardar Producto";
     btnGuardar.disabled = false;
@@ -288,27 +309,27 @@ window.editarProducto = function(key) {
 }
 
 window.eliminarProducto = function(key) {
-  Swal.fire({
-    title: '¿Estás seguro?',
-    text: "Vas a eliminar este producto permanentemente.",
-    icon: 'warning',
-    showCancelButton: true,
-    confirmButtonColor: '#e53935',
-    cancelButtonColor: '#64748b',
-    confirmButtonText: 'Sí, eliminar',
-    cancelButtonText: 'Cancelar'
-  }).then((result) => {
-    if (result.isConfirmed) {
-      remove(dbRef(db, `negocios/${currentUID}/inventario/${key}`));
-      Swal.fire({
-        icon: 'success',
-        title: '¡Eliminado!',
-        text: 'El producto ha sido eliminado.',
-        showConfirmButton: false,
-        timer: 1500
-      });
+  if (window.Swal) {
+    Swal.fire({
+      title: '¿Estás seguro?',
+      text: "Vas a eliminar este producto permanentemente.",
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: '#e53935',
+      cancelButtonColor: '#64748b',
+      confirmButtonText: 'Sí, eliminar',
+      cancelButtonText: 'Cancelar'
+    }).then((result) => {
+      if (result.isConfirmed) {
+        remove(dbRef(db, `negocios/${currentUID}/inventario/${key}`));
+        Swal.fire({ icon: 'success', title: '¡Eliminado!', text: 'El producto ha sido eliminado.', showConfirmButton: false, timer: 1500 });
+      }
+    });
+  } else {
+    if(confirm('¿Vas a eliminar este producto permanentemente?')) {
+       remove(dbRef(db, `negocios/${currentUID}/inventario/${key}`));
     }
-  });
+  }
 }
 
 function formatearMoneda(valor) {
@@ -317,21 +338,26 @@ function formatearMoneda(valor) {
 
 window.cerrarSesion = function(e) { 
   if(e) e.preventDefault(); 
-  
-  Swal.fire({
-    title: '¿Cerrar sesión?',
-    text: "Tendrás que volver a ingresar tus credenciales.",
-    icon: 'question',
-    showCancelButton: true,
-    confirmButtonColor: '#ef4444',
-    cancelButtonColor: '#64748b',
-    confirmButtonText: 'Sí, salir',
-    cancelButtonText: 'Cancelar'
-  }).then((result) => {
-    if (result.isConfirmed) {
-      signOut(auth).then(() => window.location.replace('/'));
+  if (window.Swal) {
+    Swal.fire({
+      title: '¿Cerrar sesión?',
+      text: "Tendrás que volver a ingresar tus credenciales.",
+      icon: 'question',
+      showCancelButton: true,
+      confirmButtonColor: '#ef4444',
+      cancelButtonColor: '#64748b',
+      confirmButtonText: 'Sí, salir',
+      cancelButtonText: 'Cancelar'
+    }).then((result) => {
+      if (result.isConfirmed) {
+        signOut(auth).then(() => window.location.replace('/'));
+      }
+    });
+  } else {
+    if (confirm('¿Seguro que deseas cerrar sesión?')) {
+        signOut(auth).then(() => window.location.replace('/'));
     }
-  });
+  }
 }
 
 window.activarCamara = function() {
@@ -344,4 +370,38 @@ window.activarGaleria = function() {
   const input = document.getElementById('prod-imagen');
   input.removeAttribute('capture');
   input.click();
+}
+
+// ====== LOGICA DE PIN DE DESBLOQUEO ======
+window.desbloquearAdmin = async function() {
+  const { value: pin } = await Swal.fire({
+    title: 'Acceso de Dueño',
+    input: 'password',
+    inputLabel: 'Ingresa tu PIN Maestro de 4 dígitos',
+    inputPlaceholder: 'Por defecto: 1234',
+    inputAttributes: { maxlength: 4, autocapitalize: 'off', autocorrect: 'off' },
+    showCancelButton: true,
+    confirmButtonText: 'Desbloquear',
+    cancelButtonText: 'Cancelar',
+    confirmButtonColor: '#10b981'
+  });
+
+  if (pin) {
+    import { get } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
+    const perfilRef = dbRef(db, `negocios/${currentUID}/perfil/pin_admin`); 
+    get(perfilRef).then(snap => {
+      const pinReal = snap.exists() ? String(snap.val()) : "1234";
+      if (pin === pinReal) {
+        localStorage.setItem('pos_rol', 'admin');
+        Swal.fire({ icon: 'success', title: 'Modo Dueño Activado', text: 'Tienes control total del sistema.', timer: 1500, showConfirmButton: false }).then(() => window.location.reload());
+      } else {
+        Swal.fire({ icon: 'error', title: 'PIN Incorrecto', text: 'El código ingresado no es válido.', confirmButtonColor: '#e53935' });
+      }
+    });
+  }
+}
+
+window.bloquearCajero = function() {
+  localStorage.setItem('pos_rol', 'cajero');
+  window.location.reload();
 }
