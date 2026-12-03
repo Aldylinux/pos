@@ -118,7 +118,7 @@ function cargarPerfilYProductos() {
   });
 }
 
-// ======================== MOTOR DE LICENCIAS VIP (SAAS) ========================
+// ======================== MOTOR DE LICENCIAS VIP ========================
 async function verificarLicencia(perfilDatos) {
   const uid = currentUID || (auth.currentUser && auth.currentUser.uid);
   if (!uid) return;
@@ -425,13 +425,13 @@ function renderizarOpcionesClientes() {
     });
 }
 
-function abrirModalCliente() {
+window.abrirModalCliente = function() {
   document.getElementById('form-cliente').reset();
   document.getElementById('modal-cliente').style.display = 'flex';
 }
-window.abrirModalCliente = abrirModalCliente;
-function cerrarModalCliente() { document.getElementById('modal-cliente').style.display = 'none'; }
-window.cerrarModalCliente = cerrarModalCliente;
+window.cerrarModalCliente = function() { 
+  document.getElementById('modal-cliente').style.display = 'none'; 
+}
 
 document.getElementById('form-cliente').addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -468,7 +468,8 @@ document.getElementById('form-cliente').addEventListener('submit', async (e) => 
   finally { btn.textContent = "Guardar Cliente"; btn.disabled = false; }
 });
 
-function agregarAlCarrito(id) {
+// AHORA SÍ, ESTAS FUNCIONES DE BOTONES ESTÁN 100% ENLAZADAS AL WINDOW Y NO SERÁN BLOQUEADAS
+window.agregarAlCarrito = function(id) {
   const producto = productosReales.find(p => p.id === id);
   if (!producto) return;
   const itemEnCarrito = carrito.find(item => item.id === id);
@@ -491,9 +492,8 @@ function agregarAlCarrito(id) {
   }
   actualizarCarritoHTML();
 }
-window.agregarAlCarrito = agregarAlCarrito;
 
-function modificarCantidad(id, cambio) {
+window.modificarCantidad = function(id, cambio) {
   const index = carrito.findIndex(item => item.id === id);
   if (index !== -1) {
     const productoBase = productosReales.find(p => p.id === id);
@@ -506,10 +506,11 @@ function modificarCantidad(id, cambio) {
     actualizarCarritoHTML();
   }
 }
-window.modificarCantidad = modificarCantidad;
 
-function vaciarCarrito() { carrito = []; actualizarCarritoHTML(); }
-window.vaciarCarrito = vaciarCarrito;
+window.vaciarCarrito = function() { 
+  carrito = []; 
+  actualizarCarritoHTML(); 
+}
 
 function formatearMoneda(valor) {
   return new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 }).format(valor);
@@ -577,7 +578,7 @@ function actualizarCarritoHTML() {
   }
 }
 
-function abrirModalEditarItem(id) {
+window.abrirModalEditarItem = function(id) {
   const item = carrito.find(i => i.id === id);
   if (!item) return;
   document.getElementById('edit-item-id').value = item.id;
@@ -594,15 +595,15 @@ function abrirModalEditarItem(id) {
   document.getElementById('edit-item-observacion').value = item.observacion;
   calcularTotalEdicion(); document.getElementById('modal-editar-item').style.display = 'flex';
 }
-window.abrirModalEditarItem = abrirModalEditarItem;
-function cerrarModalEditarItem() { document.getElementById('modal-editar-item').style.display = 'none'; }
-window.cerrarModalEditarItem = cerrarModalEditarItem;
 
-function eliminarItemTotalmente() {
+window.cerrarModalEditarItem = function() { 
+  document.getElementById('modal-editar-item').style.display = 'none'; 
+}
+
+window.eliminarItemTotalmente = function() {
   carrito = carrito.filter(i => i.id !== document.getElementById('edit-item-id').value);
   cerrarModalEditarItem(); actualizarCarritoHTML();
 }
-window.eliminarItemTotalmente = eliminarItemTotalmente;
 
 function calcularTotalEdicion(desdeFinal = false) {
   let base = Number(document.getElementById('edit-item-precio-base').value.replace(/\D/g, '')) || 0;
@@ -647,21 +648,21 @@ document.getElementById('form-editar-item').addEventListener('submit', function(
   }
 });
 
-function insertarObs(texto) { document.getElementById('pago-observaciones').value = texto; }
-window.insertarObs = insertarObs;
+window.insertarObs = function(texto) { 
+  document.getElementById('pago-observaciones').value = texto; 
+}
 
-function toggleCreditFields() {
+window.toggleCreditFields = function() {
   const metodoSelect = document.getElementById('metodo-pago-venta');
   const creditSection = document.getElementById('credit-section');
   if (metodoSelect.value === 'Plataforma (Crédito)') creditSection.classList.add('active');
   else { creditSection.classList.remove('active'); document.getElementById('cuota-inicial').value = ''; document.getElementById('abono-plataforma').value = ''; }
 }
-window.toggleCreditFields = toggleCreditFields;
 
 const camposCredito = ['cuota-inicial', 'abono-plataforma'];
 camposCredito.forEach(id => { document.getElementById(id).addEventListener('input', function() { let val = this.value.replace(/\D/g, ''); if(val) this.value = new Intl.NumberFormat('es-CO').format(val); }); });
 
-function abrirModalPago() {
+window.abrirModalPago = function() {
   if (carrito.length === 0) return;
   document.getElementById('pago-total-grande').textContent = formatearMoneda(totalGlobalVenta);
   document.getElementById('pago-por-cobrar').textContent = formatearMoneda(totalGlobalVenta);
@@ -681,9 +682,10 @@ function abrirModalPago() {
   });
   document.getElementById('modal-pago').style.display = 'flex';
 }
-window.abrirModalPago = abrirModalPago;
-function cerrarModalPago() { document.getElementById('modal-pago').style.display = 'none'; }
-window.cerrarModalPago = cerrarModalPago;
+
+window.cerrarModalPago = function() { 
+  document.getElementById('modal-pago').style.display = 'none'; 
+}
 
 function calcularCambio() {
   const recibidoStr = document.getElementById('pago-efectivo-recibido').value.replace(/\D/g, '');
@@ -702,8 +704,8 @@ function convertirTitulo(str) {
   return str.toLowerCase().split(' ').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
 }
 
-// ======================== PROCESAR COBRO Y GENERAR TIRILLA 80mm ========================
-async function procesarCobro() {
+// ======================== PROCESAR COBRO ========================
+window.procesarCobro = async function() {
   const metodoPago = document.getElementById('metodo-pago-venta').value;
   const clienteFinal = document.getElementById('cliente-venta').value;
   const vendedor = document.getElementById('pago-vendedor').value;
@@ -826,7 +828,6 @@ async function procesarCobro() {
   vaciarCarrito(); cerrarModalPago();
   document.getElementById('cuota-inicial').value = ''; document.getElementById('abono-plataforma').value = '';
 }
-window.procesarCobro = procesarCobro;
 
 function guardarVentaOffline(venta, carritoActual) {
   let cola = JSON.parse(localStorage.getItem('pos_ventas_offline') || '[]');

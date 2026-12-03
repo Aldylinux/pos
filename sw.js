@@ -1,4 +1,4 @@
-const CACHE_NAME = 'pos-tecnoaldy-v21'; // Subimos a la versión 21
+const CACHE_NAME = 'pos-tecnoaldy-v22'; // ⚠️ OBLIGATORIO SUBIR ESTO PARA ROMPER EL CACHÉ
 
 const urlsToCache = [
   './',
@@ -6,32 +6,27 @@ const urlsToCache = [
   './pos',
   './inventario',
   './historial',
-  './style.css?v=21.0',
-  './app.js?v=21.0',
+  './style.css?v=22.0',
+  './app.js?v=22.0',
   './app_inventario.js?v=21.0',
   './app_historial.js?v=21.0',
   './logo.png'
 ];
 
-// 1. Instalar y guardar en caché la nueva versión
 self.addEventListener('install', event => {
-  self.skipWaiting(); // Obliga al navegador a instalar esta versión de inmediato
+  self.skipWaiting(); 
   event.waitUntil(
-    caches.open(CACHE_NAME)
-      .then(cache => {
-        return cache.addAll(urlsToCache);
-      })
+    caches.open(CACHE_NAME).then(cache => cache.addAll(urlsToCache))
   );
 });
 
-// 2. Activar y borrar la basura (cachés antiguos)
 self.addEventListener('activate', event => {
   event.waitUntil(
     caches.keys().then(cacheNames => {
       return Promise.all(
         cacheNames.map(cacheName => {
           if (cacheName !== CACHE_NAME) {
-            console.log('Borrando caché antiguo:', cacheName);
+            console.log('🗑️ Borrando caché viejo:', cacheName);
             return caches.delete(cacheName);
           }
         })
@@ -40,12 +35,10 @@ self.addEventListener('activate', event => {
   );
 });
 
-// 3. Interceptar peticiones (Estrategia Cache-First)
+// ESTRATEGIA INYECTADA PARA NO ENLOQUECER AL NAVEGADOR
 self.addEventListener('fetch', event => {
   event.respondWith(
-    caches.match(event.request)
-      .then(response => {
-        return response || fetch(event.request);
-      })
+    fetch(event.request)
+      .catch(() => caches.match(event.request))
   );
 });
