@@ -1,4 +1,4 @@
-const CACHE_NAME = 'pos-tecnoaldy-v16'; // Subimos a la versión 16
+const CACHE_NAME = 'pos-tecnoaldy-v17'; // Subimos a la versión 17
 
 const urlsToCache = [
   './',
@@ -6,10 +6,10 @@ const urlsToCache = [
   './pos',
   './inventario',
   './historial',
-  './style.css?v=16.0',
-  './app.js?v=16.0',
-  './app_inventario.js?v=16.0',
-  './app_historial.js?v=16.0',
+  './style.css?v=17.0',
+  './app.js?v=17.0',
+  './app_inventario.js?v=17.0',
+  './app_historial.js?v=17.0',
   './logo.png'
 ];
 

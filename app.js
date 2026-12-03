@@ -22,7 +22,7 @@ let carrito = [];
 let currentUID = null;
 let initialLoad = true;
 let totalGlobalVenta = 0;
-let cuentaRegresivaInterval; // Para el temporizador de la licencia
+let cuentaRegresivaInterval;
 
 const connectedRef = ref(db, ".info/connected");
 onValue(connectedRef, (snap) => {
@@ -93,7 +93,6 @@ function cargarPerfilYProductos() {
       if (nombreGlobalSpan) nombreGlobalSpan.textContent = comercioActivo.nombre;
       cargarVendedoresLocales();
       
-      // AL INICIAR, VERIFICAMOS LA LICENCIA CON LA HORA REAL DE INTERNET
       verificarLicencia(data.perfil);
     }
   });
@@ -143,7 +142,7 @@ function procesarEstadoLicencia(licencia, serverTime, numProductos, numVentas, p
   const countdownCaja = document.getElementById('licencia-countdown');
   const btnSoporte = document.getElementById('btn-soporte-licencia');
   
-  if (!modal) return; // Si no está en la página, no hacemos nada
+  if (!modal) return;
 
   if(document.getElementById('lic-stat-prods')) document.getElementById('lic-stat-prods').textContent = numProductos;
   if(document.getElementById('lic-stat-ventas')) document.getElementById('lic-stat-ventas').textContent = numVentas;
@@ -210,13 +209,16 @@ function procesarEstadoLicencia(licencia, serverTime, numProductos, numVentas, p
 }
 
 window.activarPrueba = function() {
+  const user = auth.currentUser;
+  if (!user) return alert("Error: Sesión no encontrada.");
+  
   const offsetRef = ref(db, ".info/serverTimeOffset");
   get(offsetRef).then(snap => {
      const offset = snap.val() || 0;
      const serverTime = new Date().getTime() + offset;
      const unDiaMilisegundos = 24 * 60 * 60 * 1000;
      
-     set(ref(db, `negocios/${currentUID}/licencia`), {
+     set(ref(db, `negocios/${user.uid}/licencia`), {
          estado: 'prueba',
          fecha_vencimiento: serverTime + unDiaMilisegundos,
          valor_mensualidad: 20000
@@ -260,32 +262,34 @@ window.contactarSoporteLicencia = function() {
    window.open(`https://api.whatsapp.com/send?phone=573027364763&text=${encodeURIComponent(texto)}`, '_blank');
 }
 
-// ======================== HERRAMIENTAS DE DESARROLLADOR REFORZADAS ========================
+// ======================== HERRAMIENTAS DE DESARROLLADOR CORREGIDAS ========================
 window.simularLicencia = function(diasRestantes) {
-  alert("Iniciando prueba para " + diasRestantes + " días..."); 
+  // Pide el usuario directamente a Firebase Authentication para evitar errores de null
+  const user = auth.currentUser;
   
-  if (!currentUID) {
-    alert("❌ Error: Aún no ha cargado tu usuario de Firebase. Espera un momento.");
+  if (!user) {
+    alert("❌ Error: Firebase aún no ha verificado tu sesión. Espera unos segundos e intenta de nuevo.");
     return;
   }
+  
+  alert(`Iniciando actualización a ${diasRestantes} días para el usuario ${user.uid}...`); 
   
   const offsetRef = ref(db, ".info/serverTimeOffset");
   get(offsetRef).then(snap => {
      const serverTime = new Date().getTime() + (snap.val() || 0);
-     const tiempoExtra = diasRestantes <= 0 ? -(1000 * 60 * 60 * 2) : (diasRestantes * 24 * 60 * 60 * 1000); 
+     const tiempoExtra = diasRestantes <= 0 ? -(1000 * 60 * 60 * 24) : (diasRestantes * 24 * 60 * 60 * 1000); 
      
-     set(ref(db, `negocios/${currentUID}/licencia`), {
+     set(ref(db, `negocios/${user.uid}/licencia`), {
          estado: diasRestantes <= 0 ? 'suspendida' : 'activa',
          fecha_vencimiento: serverTime + tiempoExtra,
          valor_mensualidad: 20000
      }).then(() => {
-         alert(`✅ ÉXITO: Licencia ajustada a ${diasRestantes} días. Recargando el sistema...`);
          window.location.reload();
      }).catch(err => {
-         alert(`❌ Error al guardar en Firebase: ${err.message}`);
+         alert(`❌ Error al guardar la licencia: ${err.message}`);
      });
   }).catch(err => {
-     alert(`❌ Error contactando el servidor de Google: ${err.message}`);
+     alert(`❌ Error conectando con el reloj de Firebase: ${err.message}`);
   });
 }
 
@@ -818,7 +822,6 @@ async function sincronizarVentasOffline() {
   alert("Las ventas sin conexión se han sincronizado con el servidor.");
 }
 
-// CORRECCIÓN: REDIRECCIÓN AL SALIR DE SESIÓN (Evita el ERR_FAILED)
 window.cerrarSesion = function(e) { 
   if(e) e.preventDefault(); 
   signOut(auth).then(() => window.location.replace('/')); 
