@@ -7,14 +7,14 @@
   
   <link rel="manifest" href="manifest.json">
   <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=2.0">
+  <link rel="stylesheet" href="style.css?v=5.0">
   <style>
     .data-table { width: 100%; border-collapse: collapse; background: var(--bg-panel); border-radius: 10px; overflow: hidden; box-shadow: 0 4px 6px rgba(0,0,0,0.02); }
     .data-table th, .data-table td { padding: 15px; text-align: left; border-bottom: 1px solid var(--border-color); }
     .data-table th { background: var(--input-bg); font-weight: 600; color: var(--text-muted); font-size: 13px; text-transform: uppercase; }
     .data-table td { font-size: 14px; color: var(--text-dark); }
     .nav-link { text-decoration: none; display: block; }
-    .btn-reimprimir { background: var(--bg-app); border: 1px solid var(--border-color); padding: 6px 12px; border-radius: 6px; cursor: pointer; color: var(--text-dark); transition: 0.2s; font-size: 13px; }
+    .btn-reimprimir { background: var(--bg-app); border: 1px solid var(--border-color); padding: 6px 12px; border-radius: 6px; cursor: pointer; color: var(--text-dark); transition: 0.2s; font-size: 13px; font-weight: 600; }
     .btn-reimprimir:hover { background: var(--border-color); color: #b71c1c; }
     
     .caja-resumen { display: flex; gap: 20px; margin-bottom: 25px; }
@@ -113,7 +113,25 @@
         </tbody>
       </table>
     </main>
+  </div>
 
+  <!-- MODAL PARA COMPARTIR FACTURA -->
+  <div class="modal-overlay" id="modal-compartir" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); justify-content: center; align-items: center; z-index: 3000;">
+    <div class="modal" style="background: var(--bg-panel); padding: 30px; border-radius: 12px; width: 100%; max-width: 400px; text-align: center; box-shadow: 0 20px 40px rgba(0,0,0,0.2);">
+      <h3 style="color: var(--text-dark); margin-bottom: 10px; font-size: 20px;">Opciones de Factura</h3>
+      <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 25px;">Comprobante <strong id="share-comp" style="color: var(--text-dark);"></strong></p>
+
+      <div style="display: flex; flex-direction: column; gap: 15px; margin-bottom: 25px;">
+        <button onclick="generarFacturaDigital()" style="padding: 12px; background: #ea580c; color: white; border: none; border-radius: 8px; font-size: 15px; font-weight: bold; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; transition: 0.2s;">
+          <i class="fas fa-file-pdf" style="font-size: 22px;"></i> Ver Factura Digital (PDF)
+        </button>
+        <button onclick="enviarWhatsApp()" style="padding: 12px; background: #25D366; color: white; border: none; border-radius: 8px; font-size: 15px; font-weight: bold; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; transition: 0.2s;">
+          <i class="fab fa-whatsapp" style="font-size: 22px;"></i> Resumen por WhatsApp
+        </button>
+      </div>
+
+      <button onclick="cerrarModalCompartir()" style="padding: 12px 20px; background: var(--input-bg); color: var(--text-dark); border: 1px solid var(--border-color); border-radius: 8px; width: 100%; cursor: pointer; font-weight: bold;">Cerrar</button>
+    </div>
   </div>
 
 <!-- SCRIPT GLOBAL UNIFICADO CON INSTALADOR PWA -->
@@ -203,6 +221,6 @@
   }
 </script>
 
-  <script type="module" src="app_historial.js?v=2.0"></script>
+  <script type="module" src="app_historial.js?v=5.0"></script>
 </body>
 </html>
