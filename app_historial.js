@@ -73,8 +73,6 @@ function cargarHistorial() {
       for (const key in data) {
         historialVentas.push({ id: key, ...data[key] });
       }
-      // SE ARREGLÓ EL ORDEN: La tabla ya no baja. Ahora se ordena por el ID único que Firebase le da al guardarse.
-      // Así las más nuevas SIEMPRE quedarán de primeras sin importar qué fecha tenga el celular.
       historialVentas.sort((a, b) => (a.id < b.id) ? 1 : -1);
     }
     renderizarTablaYCuadre();
@@ -138,7 +136,7 @@ window.reimprimirVenta = function(idVenta) {
       ventanaImpresion.close();
     }, 500);
   } else {
-    alert("El formato de este recibo no se pudo recuperar.");
+    Swal.fire({ icon: 'error', title: 'Oops...', text: 'El formato de este recibo no se pudo recuperar.', confirmButtonColor: '#ea580c' });
   }
 }
 
@@ -169,7 +167,6 @@ function construirHTMLFacturaPDF(venta) {
     clienteDoc = partes[1].replace(')', '');
   }
 
-  // Las forzamos a minúsculas para que el CSS (text-transform: capitalize) las ponga perfectas
   const firmaVendedor = venta.vendedor.toLowerCase();
   const firmaCliente = clienteNombre.toLowerCase();
 
@@ -208,7 +205,6 @@ function construirHTMLFacturaPDF(venta) {
     cuadroObservaciones = `<div style="width: 350px;"></div>`;
   }
 
-  // Devolvemos la estructura exacta para que la librería html2pdf construya la factura
   return `
     <div style="font-family: 'Segoe UI', Arial, sans-serif; background: #ffffff; padding: 40px; color: #333; width: 800px; box-sizing: border-box;">
       <style>
@@ -216,7 +212,6 @@ function construirHTMLFacturaPDF(venta) {
         .firma-texto-pdf { font-family: 'Great Vibes', cursive; font-size: 26px; color: #1e293b; padding-bottom: 5px; transform: rotate(-3deg); min-height: 35px; display: flex; align-items: flex-end; justify-content: center; text-transform: capitalize; }
       </style>
       
-      <!-- Encabezado -->
       <div style="display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 3px solid #ea580c; padding-bottom: 20px; margin-bottom: 30px;">
         <div style="display: flex; align-items: center; gap: 20px;">
           <img src="logo.png" alt="Logo" style="width: 100px; height: 100px; object-fit: contain;">
@@ -236,7 +231,6 @@ function construirHTMLFacturaPDF(venta) {
         </div>
       </div>
       
-      <!-- Datos del Cliente -->
       <div style="margin-bottom: 30px;">
         <h3 style="margin: 0 0 10px 0; font-size: 15px; color: #333; border-bottom: 1px solid #e5e7eb; padding-bottom: 5px;">DATOS DEL CLIENTE:</h3>
         <table style="width: 100%; font-size: 14px; color: #444;">
@@ -255,7 +249,6 @@ function construirHTMLFacturaPDF(venta) {
         </table>
       </div>
 
-      <!-- Tabla de Productos -->
       <table style="width: 100%; border-collapse: collapse; margin-bottom: 30px;">
         <thead>
           <tr style="background-color: #ea580c; color: white;">
@@ -270,7 +263,6 @@ function construirHTMLFacturaPDF(venta) {
         </tbody>
       </table>
 
-      <!-- Totales y Observaciones -->
       <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 40px;">
         ${cuadroObservaciones}
         <div style="text-align: right; background: #f8fafc; padding: 20px; border-radius: 8px; border: 1px solid #e2e8f0; min-width: 250px;">
@@ -279,7 +271,6 @@ function construirHTMLFacturaPDF(venta) {
         </div>
       </div>
 
-      <!-- Pie de página (Legal y Firmas Digitales) -->
       <div style="margin-top: 50px; font-size: 11px; color: #666; text-align: center; border-top: 1px solid #e5e7eb; padding-top: 20px;">
         <p style="margin-bottom: 30px;">${negocio.leyenda || '* Documento Soporte en adquisiciones a sujetos no obligados a expedir factura *'}</p>
         
@@ -302,7 +293,6 @@ function construirHTMLFacturaPDF(venta) {
   `;
 }
 
-// ARREGLO MAESTRO PARA EL PDF (Convierte directamente a Archivo Real sin pestañas en blanco)
 async function generarBlobPDF(venta) {
   const htmlString = construirHTMLFacturaPDF(venta);
   const nombreArchivo = `Factura_${venta.comprobante}.pdf`;
@@ -315,11 +305,9 @@ async function generarBlobPDF(venta) {
     jsPDF:        { unit: 'in', format: 'letter', orientation: 'portrait' }
   };
 
-  // Novedad: pasamos el HTML como string directo a html2pdf (Esto evita las hojas en blanco)
   return await html2pdf().set(opt).from(htmlString).output('blob');
 }
 
-// ================= VER FACTURA DIGITAL (ABRE EL ARCHIVO NATIVO) =================
 window.generarFacturaDigital = async function() {
   if(!ventaActivaParaCompartir) return;
   const btnAction = document.querySelector('.fa-file-pdf').parentNode;
@@ -329,18 +317,15 @@ window.generarFacturaDigital = async function() {
   try {
     const pdfBlob = await generarBlobPDF(ventaActivaParaCompartir);
     const pdfUrl = URL.createObjectURL(pdfBlob);
-    
-    // Abre el visor real del celular o PC (adiós HTML en blanco)
     window.open(pdfUrl, '_blank');
   } catch (error) {
-    alert("Hubo un error abriendo la factura.");
+    Swal.fire({ icon: 'error', title: 'Error', text: 'Hubo un error abriendo la factura.', confirmButtonColor: '#ea580c' });
   }
   
   btnAction.innerHTML = textoOriginal;
   cerrarModalCompartir();
 }
 
-// ================= ENVIAR WHATSAPP (COMPARTE EL ARCHIVO REAL) =================
 window.enviarWhatsApp = async function() {
   if(!ventaActivaParaCompartir) return;
   
@@ -358,14 +343,18 @@ window.enviarWhatsApp = async function() {
 
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
         cerrarModalCompartir();
-        // Llamado directo a la función de compartir del celular
         await navigator.share({
             title: `Factura ${venta.comprobante}`,
             text: `Hola, te envío la factura de venta de *${nombreNegocio.toUpperCase()}*. ¡Gracias por tu compra!`,
             files: [file]
         });
     } else {
-        alert("En PC el archivo se descargará, luego se abrirá WhatsApp para que lo adjuntes manualmente.");
+        Swal.fire({ 
+          icon: 'info', 
+          title: 'Descarga Iniciada', 
+          text: 'En PC el archivo se descargará, luego se abrirá WhatsApp para que lo adjuntes manualmente.', 
+          confirmButtonColor: '#25D366' 
+        });
         const link = document.createElement('a');
         link.href = URL.createObjectURL(pdfBlob);
         link.download = nombreArchivo;
@@ -396,9 +385,21 @@ function formatearMoneda(valor) {
   return new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 }).format(valor);
 }
 
-window.cerrarSesion = function(e) {
-  if(e) e.preventDefault();
-  signOut(auth).then(() => {
-    window.location.replace('/');
+window.cerrarSesion = function(e) { 
+  if(e) e.preventDefault(); 
+  
+  Swal.fire({
+    title: '¿Cerrar sesión?',
+    text: "Tendrás que volver a ingresar tus credenciales.",
+    icon: 'question',
+    showCancelButton: true,
+    confirmButtonColor: '#ef4444',
+    cancelButtonColor: '#64748b',
+    confirmButtonText: 'Sí, salir',
+    cancelButtonText: 'Cancelar'
+  }).then((result) => {
+    if (result.isConfirmed) {
+      signOut(auth).then(() => window.location.replace('/'));
+    }
   });
 }

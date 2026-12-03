@@ -193,6 +193,17 @@ function comprimirImagen(archivo) {
 
 document.getElementById('form-producto').addEventListener('submit', async (e) => {
   e.preventDefault();
+  
+  if (!navigator.onLine) {
+    Swal.fire({
+      icon: 'error',
+      title: 'Sin conexión',
+      text: 'No puedes guardar productos sin conexión a internet.',
+      confirmButtonColor: '#e53935'
+    });
+    return;
+  }
+
   const btnGuardar = document.querySelector('.btn-guardar');
   btnGuardar.textContent = "Guardando...";
   btnGuardar.disabled = true;
@@ -217,12 +228,31 @@ document.getElementById('form-producto').addEventListener('submit', async (e) =>
       imagen: imagenBase64 || "" 
     };
 
-    if (id) set(dbRef(db, `negocios/${currentUID}/inventario/${id}`), nuevoProducto);
-    else push(dbRef(db, `negocios/${currentUID}/inventario`), nuevoProducto);
+    if (id) {
+      await set(dbRef(db, `negocios/${currentUID}/inventario/${id}`), nuevoProducto);
+    } else {
+      await push(dbRef(db, `negocios/${currentUID}/inventario`), nuevoProducto);
+    }
+    
     cerrarModal();
+    
+    Swal.fire({
+      icon: 'success',
+      title: '¡Guardado!',
+      text: 'El producto se guardó correctamente.',
+      showConfirmButton: false,
+      timer: 1500
+    });
+
   } catch (error) {
     console.error("Error al guardar:", error);
-    alert("Error al guardar el producto.");
+    Swal.fire({
+      icon: 'error',
+      title: 'Error',
+      text: 'Hubo un error al guardar el producto.',
+      confirmButtonColor: '#e53935'
+    });
+  } finally {
     btnGuardar.textContent = "Guardar Producto";
     btnGuardar.disabled = false;
   }
@@ -258,18 +288,50 @@ window.editarProducto = function(key) {
 }
 
 window.eliminarProducto = function(key) {
-  if (confirm("¿Estás seguro de eliminar este producto del inventario?")) {
-    remove(dbRef(db, `negocios/${currentUID}/inventario/${key}`));
-  }
+  Swal.fire({
+    title: '¿Estás seguro?',
+    text: "Vas a eliminar este producto permanentemente.",
+    icon: 'warning',
+    showCancelButton: true,
+    confirmButtonColor: '#e53935',
+    cancelButtonColor: '#64748b',
+    confirmButtonText: 'Sí, eliminar',
+    cancelButtonText: 'Cancelar'
+  }).then((result) => {
+    if (result.isConfirmed) {
+      remove(dbRef(db, `negocios/${currentUID}/inventario/${key}`));
+      Swal.fire({
+        icon: 'success',
+        title: '¡Eliminado!',
+        text: 'El producto ha sido eliminado.',
+        showConfirmButton: false,
+        timer: 1500
+      });
+    }
+  });
 }
 
 function formatearMoneda(valor) {
   return new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 }).format(valor);
 }
 
-window.cerrarSesion = function(e) {
-  if(e) e.preventDefault();
-  signOut(auth).then(() => window.location.replace('/'));
+window.cerrarSesion = function(e) { 
+  if(e) e.preventDefault(); 
+  
+  Swal.fire({
+    title: '¿Cerrar sesión?',
+    text: "Tendrás que volver a ingresar tus credenciales.",
+    icon: 'question',
+    showCancelButton: true,
+    confirmButtonColor: '#ef4444',
+    cancelButtonColor: '#64748b',
+    confirmButtonText: 'Sí, salir',
+    cancelButtonText: 'Cancelar'
+  }).then((result) => {
+    if (result.isConfirmed) {
+      signOut(auth).then(() => window.location.replace('/'));
+    }
+  });
 }
 
 window.activarCamara = function() {

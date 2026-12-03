@@ -7,10 +7,14 @@
   
   <link rel="manifest" href="manifest.json">
   <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
-  <!-- LIBRERÍA CREADORA DE PDF (NUEVO) -->
+  
+  <!-- LIBRERÍA CREADORA DE PDF -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
   
-  <link rel="stylesheet" href="style.css?v=8.0">
+  <!-- LIBRERÍA SWEETALERT2 PARA ALERTAS BONITAS -->
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+  
+  <link rel="stylesheet" href="style.css?v=21.0">
   <style>
     .data-table { width: 100%; border-collapse: collapse; background: var(--bg-panel); border-radius: 10px; overflow: hidden; box-shadow: 0 4px 6px rgba(0,0,0,0.02); }
     .data-table th, .data-table td { padding: 15px; text-align: left; border-bottom: 1px solid var(--border-color); }
@@ -125,11 +129,9 @@
       <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 25px;">Comprobante <strong id="share-comp" style="color: var(--text-dark);"></strong></p>
 
       <div style="display: flex; flex-direction: column; gap: 15px; margin-bottom: 25px;">
-        <!-- Botón para verla en pantalla (PC) -->
         <button onclick="generarFacturaDigital()" style="padding: 12px; background: #ea580c; color: white; border: none; border-radius: 8px; font-size: 15px; font-weight: bold; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; transition: 0.2s;">
           <i class="fas fa-file-pdf" style="font-size: 22px;"></i> Ver Factura Digital (PDF)
         </button>
-        <!-- Botón Mágico de WhatsApp para celular -->
         <button onclick="enviarWhatsApp()" id="btn-wa-action" style="padding: 12px; background: #25D366; color: white; border: none; border-radius: 8px; font-size: 15px; font-weight: bold; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; transition: 0.2s;">
           <i class="fab fa-whatsapp" style="font-size: 22px;"></i> Enviar PDF por WhatsApp
         </button>
@@ -194,37 +196,9 @@
       badge.style.color = '#dc2626';
     }
   };
-
-  let deferredPrompt;
-  window.addEventListener('beforeinstallprompt', (e) => {
-    e.preventDefault();
-    deferredPrompt = e; 
-  });
-
-  window.descargarApp = async function() {
-    const profDrop = document.getElementById('profile-dropdown');
-    if(profDrop) profDrop.classList.remove('active');
-
-    if (deferredPrompt) {
-      deferredPrompt.prompt();
-      const { outcome } = await deferredPrompt.userChoice;
-      if (outcome === 'accepted') {
-        console.log('App instalada con éxito');
-      }
-      deferredPrompt = null;
-    } else {
-      alert('La aplicación ya está instalada o tu navegador no soporta la instalación directa.\nSi usas Chrome o Edge, busca el ícono de instalar (🖥️) en la barra de direcciones arriba a la derecha.');
-    }
-  };
-
-  if ('serviceWorker' in navigator) {
-    window.addEventListener('load', () => {
-      navigator.serviceWorker.register('./sw.js')
-        .catch(err => console.log('Fallo al registrar Service Worker:', err));
-    });
-  }
 </script>
 
-  <script type="module" src="app_historial.js?v=18"></script>
+  <!-- OJO AL ARCHIVO JS: DEBE LLAMARSE app_historial.js -->
+  <script type="module" src="app_historial.js?v=21.0"></script>
 </body>
 </html>

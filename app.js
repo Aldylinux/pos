@@ -160,7 +160,6 @@ function procesarEstadoLicencia(licencia, serverTime, numProductos, numVentas, p
   const btnStatus = document.getElementById('lic-status-btn');
   const textoFelicitacion = document.getElementById('lic-felicitacion-texto');
   
-  // Nombre del cajero dinámico extraído del span global de la barra de navegación
   let vendedorNombre = "Usuario";
   const spanNombreGlobal = document.getElementById('global-nombre-usuario');
   if (spanNombreGlobal && spanNombreGlobal.textContent && spanNombreGlobal.textContent !== "Usuario...") {
@@ -170,13 +169,11 @@ function procesarEstadoLicencia(licencia, serverTime, numProductos, numVentas, p
   }
   
   if (cajeroNombre) {
-      // Forzamos a que la primera letra sea mayúscula (ej: "aldibier" -> "Aldibier")
       cajeroNombre.textContent = vendedorNombre.charAt(0).toUpperCase() + vendedorNombre.slice(1).toLowerCase();
   }
   
   if(document.getElementById('lic-stat-prods')) document.getElementById('lic-stat-prods').textContent = numProductos;
 
-  // ESTADO 1: NUEVO USUARIO (SIN LICENCIA)
   if (!licencia) {
       textoFelicitacion.textContent = "Activa tu prueba gratuita para empezar a controlar tu negocio y registrar productos.";
       btnCerrar.style.display = 'none';
@@ -191,16 +188,13 @@ function procesarEstadoLicencia(licencia, serverTime, numProductos, numVentas, p
   const tiempoRestante = licencia.fecha_vencimiento - serverTime;
   const diasRestantes = tiempoRestante / (1000 * 60 * 60 * 24);
   
-  // Formato de Fecha: "02 de Diciembre de 2026"
   const f = new Date(licencia.fecha_vencimiento);
   const opcionesMes = { month: 'long' };
   const mes = new Intl.DateTimeFormat('es-ES', opcionesMes).format(f);
   textoFecha.textContent = `${f.getDate()} de ${mes.charAt(0).toUpperCase() + mes.slice(1)} de ${f.getFullYear()}`;
 
-  // ESTADO 2: LICENCIA ACTIVA
   if (diasRestantes > 1.5) {
       if (modal.style.display === 'flex') {
-          // Si el modal estaba abierto (porque estaban esperando el pago) se hace la animación
           if(btnStatus) {
               btnStatus.className = 'lic-status-btn success';
               btnStatus.innerHTML = '<i class="fas fa-check-circle"></i> ¡Pago realizado!';
@@ -212,7 +206,6 @@ function procesarEstadoLicencia(licencia, serverTime, numProductos, numVentas, p
       return;
   }
 
-  // Preparamos la ventana de cobro
   pruebaBox.style.display = 'none';
   warningBox.style.display = 'flex';
   paymentSection.style.display = 'flex';
@@ -222,13 +215,12 @@ function procesarEstadoLicencia(licencia, serverTime, numProductos, numVentas, p
       btnStatus.innerHTML = '<i class="fas fa-hourglass-half"></i> Pendiente de pago...';
   }
 
-  // ESTADO 3: LICENCIA EXPIRADA (BLOQUEO TOTAL)
   if (diasRestantes <= 0) {
       textoFelicitacion.textContent = "Gracias por tu excelente trabajo, pero tu periodo ha terminado.";
       tituloAlerta.textContent = "Tu licencia ha expirado";
       tituloAlerta.style.color = "#dc2626";
       
-      btnCerrar.style.display = 'none'; // Sin botón de escape
+      btnCerrar.style.display = 'none'; 
       footerAction.style.display = 'flex';
       modal.style.display = 'flex';
       
@@ -236,13 +228,12 @@ function procesarEstadoLicencia(licencia, serverTime, numProductos, numVentas, p
       return;
   }
 
-  // ESTADO 4: AVISO PREVENTIVO (FALTA 1 DÍA)
   if (diasRestantes > 0 && diasRestantes <= 1.5) {
       textoFelicitacion.textContent = "Felicitaciones por el excelente trabajo que has realizado en tu negocio.";
       tituloAlerta.textContent = "Tu licencia está próxima a vencerse";
       tituloAlerta.style.color = "#dc2626";
       
-      btnCerrar.style.display = 'block'; // Pueden cerrar
+      btnCerrar.style.display = 'block'; 
       footerAction.style.display = 'none'; 
       modal.style.display = 'flex';
   }
@@ -250,7 +241,10 @@ function procesarEstadoLicencia(licencia, serverTime, numProductos, numVentas, p
 
 window.activarPrueba = async function() {
   const user = auth.currentUser;
-  if (!user) return alert("Error: Sesión no encontrada.");
+  if (!user) {
+    Swal.fire({ icon: 'error', title: 'Oops...', text: 'Sesión no encontrada.', confirmButtonColor: '#0ea5e9' });
+    return;
+  }
   
   try {
     const serverTime = await obtenerHoraServidor(user.uid);
@@ -261,8 +255,15 @@ window.activarPrueba = async function() {
       fecha_vencimiento: serverTime + unDiaMilisegundos,
       valor_mensualidad: 20000
     });
+    
+    Swal.fire({
+      icon: 'success',
+      title: '¡Prueba Activada!',
+      text: 'Tu día de prueba ha comenzado. Registra tus productos y haz tu primera venta.',
+      confirmButtonColor: '#10b981'
+    });
   } catch (err) {
-    alert(`Error activando prueba: ${err.message}`);
+    Swal.fire({ icon: 'error', title: 'Error', text: `Error activando prueba: ${err.message}`, confirmButtonColor: '#0ea5e9' });
   }
 }
 
@@ -274,9 +275,8 @@ function iniciarCuentaRegresivaSoporte() {
    const countdownText = document.getElementById('licencia-countdown');
    const btnSoporte = document.querySelector('.lic-support-btn');
    
-   // Siempre iniciamos en 3 minutos (180 segundos) cada vez que salta el modal
    let tiempo = 180; 
-   if (btnSoporte) btnSoporte.style.display = 'none'; // Ocultamos el botón inicialmente
+   if (btnSoporte) btnSoporte.style.display = 'none'; 
    
    clearInterval(cuentaRegresivaInterval);
    cuentaRegresivaInterval = setInterval(() => {
@@ -288,10 +288,8 @@ function iniciarCuentaRegresivaSoporte() {
        if (tiempo <= 0) {
            clearInterval(cuentaRegresivaInterval);
            if(countdownText) countdownText.textContent = `0:00`;
-           // Aparece el botón de whatsapp
            if(btnSoporte) {
                btnSoporte.style.display = 'flex';
-               // Efecto de parpadeo suave para llamar la atención al botón
                btnSoporte.animate([
                  { transform: 'scale(1)', boxShadow: 'none' },
                  { transform: 'scale(1.05)', boxShadow: '0 4px 15px rgba(37, 211, 102, 0.4)' },
@@ -306,26 +304,6 @@ window.contactarSoporteLicencia = function() {
    const nombreNegocio = document.getElementById('global-nombre-negocio').textContent || 'Mi Negocio';
    const texto = `Hola Soporte (Aldibier), mi negocio es *${nombreNegocio}*. Ya realicé el pago de mi licencia mensual de $20.000 para que me activen el sistema por favor.`;
    window.open(`https://api.whatsapp.com/send?phone=573027364763&text=${encodeURIComponent(texto)}`, '_blank');
-}
-
-// ======================== HERRAMIENTAS DE DESARROLLADOR ========================
-window.simularLicencia = async function(diasRestantes) {
-  const user = auth.currentUser;
-  if (!user) return alert("❌ Error: Espera a que cargue la sesión.");
-  
-  try {
-    const serverTime = await obtenerHoraServidor(user.uid);
-    const tiempoExtra = diasRestantes <= 0 ? -(1000 * 60 * 60 * 24) : (diasRestantes * 24 * 60 * 60 * 1000); 
-    
-    await set(ref(db, `negocios/${user.uid}/licencia`), {
-      estado: diasRestantes <= 0 ? 'suspendida' : 'activa',
-      fecha_vencimiento: serverTime + tiempoExtra,
-      valor_mensualidad: 20000
-    });
-    if(diasRestantes <= 0 || diasRestantes === 1) window.location.reload();
-  } catch (err) {
-    alert(`❌ Error al guardar la licencia: ${err.message}`);
-  }
 }
 
 // RESTO DEL SISTEMA (Inventario, Ventas, Tirillas)
@@ -408,7 +386,10 @@ function renderizarProductos() {
 
 async function toggleFavorito(event, id, estadoActual) {
   event.stopPropagation(); 
-  if(!navigator.onLine) return alert("Conéctate a internet para cambiar favoritos.");
+  if(!navigator.onLine) {
+    Swal.fire({ icon: 'warning', title: 'Sin conexión', text: 'Conéctate a internet para cambiar favoritos.', confirmButtonColor: '#f59e0b' });
+    return;
+  }
   try {
     const updates = {};
     updates[`negocios/${currentUID}/inventario/${id}/favorito`] = !estadoActual;
@@ -454,7 +435,10 @@ window.cerrarModalCliente = cerrarModalCliente;
 
 document.getElementById('form-cliente').addEventListener('submit', async (e) => {
   e.preventDefault();
-  if(!navigator.onLine) return alert("Debes tener internet para guardar un nuevo cliente en la base de datos.");
+  if(!navigator.onLine) {
+    Swal.fire({ icon: 'warning', title: 'Sin conexión', text: 'Debes tener internet para guardar un nuevo cliente en la base de datos.', confirmButtonColor: '#f59e0b' });
+    return;
+  }
   
   const btn = document.getElementById('btn-guardar-cliente');
   btn.textContent = "Guardando..."; btn.disabled = true;
@@ -470,8 +454,17 @@ document.getElementById('form-cliente').addEventListener('submit', async (e) => 
       ciudad: document.getElementById('cli-ciudad').value || ""
     };
     await push(ref(db, `negocios/${currentUID}/clientes`), nuevoCliente);
-    cerrarModalCliente(); alert("Cliente guardado.");
-  } catch (error) { console.error(error); alert("Error al guardar cliente."); } 
+    cerrarModalCliente();
+    Swal.fire({
+      icon: 'success',
+      title: '¡Cliente Guardado!',
+      showConfirmButton: false,
+      timer: 1500
+    });
+  } catch (error) { 
+    console.error(error); 
+    Swal.fire({ icon: 'error', title: 'Error', text: 'Error al guardar cliente.', confirmButtonColor: '#0ea5e9' });
+  } 
   finally { btn.textContent = "Guardar Cliente"; btn.disabled = false; }
 });
 
@@ -481,7 +474,7 @@ function agregarAlCarrito(id) {
   const itemEnCarrito = carrito.find(item => item.id === id);
   
   if ((itemEnCarrito ? itemEnCarrito.cantidad : 0) + 1 > producto.stock) {
-    alert(`Solo quedan ${producto.stock} unidades de este producto.`);
+    Swal.fire({ icon: 'info', title: 'Stock Límite', text: `Solo quedan ${producto.stock} unidades de este producto.`, confirmButtonColor: '#0ea5e9' });
     return;
   }
   if (itemEnCarrito) {
@@ -505,7 +498,8 @@ function modificarCantidad(id, cambio) {
   if (index !== -1) {
     const productoBase = productosReales.find(p => p.id === id);
     if (cambio > 0 && carrito[index].cantidad + cambio > productoBase.stock) {
-      alert(`Stock máximo alcanzado.`); return;
+      Swal.fire({ icon: 'info', title: 'Stock Límite', text: 'Stock máximo alcanzado.', confirmButtonColor: '#0ea5e9' });
+      return;
     }
     carrito[index].cantidad += cambio;
     if (carrito[index].cantidad <= 0) carrito.splice(index, 1);
@@ -638,7 +632,10 @@ document.getElementById('form-editar-item').addEventListener('submit', function(
   if (index !== -1) {
     const productoBase = productosReales.find(p => p.id === id);
     const nuevaCant = Number(document.getElementById('edit-item-cantidad').value) || 1;
-    if (nuevaCant > productoBase.stock) return alert(`Stock máximo alcanzado.`);
+    if (nuevaCant > productoBase.stock) {
+        Swal.fire({ icon: 'info', title: 'Stock Límite', text: 'Stock máximo alcanzado.', confirmButtonColor: '#0ea5e9' });
+        return;
+    }
     
     carrito[index].precioBase = Number(document.getElementById('edit-item-precio-base').value.replace(/\D/g, '')) || 0;
     carrito[index].precioFinal = Number(document.getElementById('edit-item-precio-final').value.replace(/\D/g, '')) || 0;
@@ -835,7 +832,12 @@ function guardarVentaOffline(venta, carritoActual) {
   let cola = JSON.parse(localStorage.getItem('pos_ventas_offline') || '[]');
   cola.push({ venta, carritoActual });
   localStorage.setItem('pos_ventas_offline', JSON.stringify(cola));
-  alert("Sin conexión. Venta guardada localmente. Se sincronizará automáticamente cuando vuelva el internet.");
+  Swal.fire({
+    icon: 'warning',
+    title: 'Sin conexión',
+    text: 'Venta guardada localmente. Se sincronizará automáticamente cuando vuelva el internet.',
+    confirmButtonColor: '#f59e0b'
+  });
 }
 
 async function sincronizarVentasOffline() {
@@ -855,10 +857,32 @@ async function sincronizarVentasOffline() {
   });
   
   localStorage.removeItem('pos_ventas_offline');
-  alert("Las ventas sin conexión se han sincronizado con el servidor.");
+  Swal.fire({
+    icon: 'success',
+    title: '¡Sincronización Completa!',
+    text: 'Las ventas sin conexión se han sincronizado con el servidor.',
+    toast: true,
+    position: 'top-end',
+    showConfirmButton: false,
+    timer: 3000
+  });
 }
 
 window.cerrarSesion = function(e) { 
   if(e) e.preventDefault(); 
-  signOut(auth).then(() => window.location.replace('/')); 
+  
+  Swal.fire({
+    title: '¿Cerrar sesión?',
+    text: "Tendrás que volver a ingresar tus credenciales.",
+    icon: 'question',
+    showCancelButton: true,
+    confirmButtonColor: '#ef4444',
+    cancelButtonColor: '#64748b',
+    confirmButtonText: 'Sí, salir',
+    cancelButtonText: 'Cancelar'
+  }).then((result) => {
+    if (result.isConfirmed) {
+      signOut(auth).then(() => window.location.replace('/'));
+    }
+  });
 }
