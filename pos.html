@@ -56,8 +56,7 @@
             </div>
           </div>
           
-          <!-- BOTÓN DE INSTALACIÓN DINÁMICO -->
-          <div class="profile-action-btn" id="install-app-btn" onclick="window.descargarApp()" style="display: none; color: #0284c7;">
+          <div class="profile-action-btn" onclick="window.descargarApp()" style="color: #0284c7;">
             <span><i class="fas fa-download" style="margin-right: 10px;"></i> Instalar App (PC/Móvil)</span>
           </div>
           
@@ -492,43 +491,41 @@
       }
     };
 
-    // ==========================================
-    // INSTALADOR PWA (POS PARA WINDOWS) MEJORADO
+// ==========================================
+    // INSTALADOR PWA (POS PARA WINDOWS Y ANDROID)
     // ==========================================
     let deferredPrompt;
     
-    // Escucha si la app está lista para instalarse
     window.addEventListener('beforeinstallprompt', (e) => {
       e.preventDefault();
       deferredPrompt = e;
-      // Mostrar el botón dinámicamente si se puede instalar
-      const installBtn = document.getElementById('install-app-btn');
-      if(installBtn) installBtn.style.display = 'flex';
     });
 
     window.descargarApp = async function() {
+      // Cierra el menú desplegable del perfil si está abierto
       const profDrop = document.getElementById('profile-dropdown');
       if(profDrop) profDrop.classList.remove('active');
 
       if (deferredPrompt) {
-        // Muestra la ventanita nativa del navegador para instalar
+        // Muestra la ventanita nativa de Android o PC
         deferredPrompt.prompt();
         const { outcome } = await deferredPrompt.userChoice;
         if (outcome === 'accepted') {
           console.log('App instalada con éxito');
-          // Ocultar botón tras instalar
-          const installBtn = document.getElementById('install-app-btn');
-          if(installBtn) installBtn.style.display = 'none';
         }
         deferredPrompt = null;
       } else {
-        // Si ya está instalada o el navegador lo bloquea, mostramos mensaje bonito
-        Swal.fire({
-          icon: 'info',
-          title: 'Instalación',
-          text: 'La aplicación ya está instalada o tu navegador no soporta la instalación directa. Si usas Chrome o Edge, busca el ícono de instalar en la barra de direcciones (arriba a la derecha).',
-          confirmButtonColor: '#0ea5e9'
-        });
+        // Si ya está instalada o el navegador (Safari/iOS) lo bloquea
+        if (window.Swal) {
+          Swal.fire({
+            icon: 'info',
+            title: 'Instalación Manual',
+            html: 'Para instalar la app:<br><br><b>En PC (Chrome/Edge):</b> Haz clic en el ícono de pantalla con una flecha en la barra de direcciones (arriba a la derecha).<br><br><b>En Celular (Android):</b> Toca los 3 puntitos arriba a la derecha y elige "Instalar aplicación" o "Agregar a la pantalla principal".',
+            confirmButtonColor: '#0ea5e9'
+          });
+        } else {
+          alert('Para instalar: Ve a los 3 puntitos de tu navegador y elige "Instalar aplicación" o "Agregar a inicio".');
+        }
       }
     };
 

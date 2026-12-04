@@ -1,12 +1,11 @@
 {
   "name": "Premium POS",
   "short_name": "Premium POS",
-  "description": "Punto de Venta y Control de Inventario",
-  "start_url": "./pos.html",
+  "description": "Sistema de Ventas y Control de Inventario",
+  "start_url": "/",
   "display": "standalone",
   "background_color": "#f4f7f6",
   "theme_color": "#1e293b",
-  "orientation": "portrait-primary",
   "icons": [
     {
       "src": "logo.png",
