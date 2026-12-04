@@ -16,7 +16,8 @@
   <!-- Librería para la gráfica financiera -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   
-  <link rel="stylesheet" href="style.css?v=23.0">
+  <!-- Actualiza la versión a 26.0 -->
+  <link rel="stylesheet" href="style.css?v=26.0">
 </head>
 <body>
 
@@ -44,20 +45,6 @@
               <span id="global-correo-usuario">correo@ejemplo.com</span>
             </div>
           </div>
-          
-          <div id="rol-cajero-box">
-            <div class="profile-action-btn" onclick="window.desbloquearAdmin()" style="color: #ea580c;">
-              <span><i class="fas fa-lock" style="margin-right: 10px;"></i> Modo Cajero</span>
-              <span style="font-size: 10px; background: #ffedd5; padding: 2px 6px; border-radius: 4px;">Desbloquear</span>
-            </div>
-          </div>
-          <div id="rol-admin-box" style="display: none;">
-            <div class="profile-action-btn" onclick="window.bloquearCajero()" style="color: #10b981;">
-              <span><i class="fas fa-unlock" style="margin-right: 10px;"></i> Modo Dueño</span>
-              <span style="font-size: 10px; background: #d1fae5; padding: 2px 6px; border-radius: 4px;">Bloquear</span>
-            </div>
-          </div>
-          <hr style="border: 0; border-top: 1px solid var(--border-color); margin: 5px 0;">
           <div class="profile-action-btn" onclick="window.cerrarSesion(event)">
             <span><i class="fas fa-sign-out-alt" style="margin-right: 10px;"></i> Salir</span>
           </div>
@@ -68,7 +55,7 @@
 
   <div class="app-container">
     
-    <!-- Menú lateral (NUEVO ICONO DE PANEL AÑADIDO) -->
+    <!-- Menú lateral -->
     <aside class="sidebar">
       <div class="logo-pos">
         <img src="logo.png" id="sidebar-logo-img" class="sidebar-logo" onerror="this.outerHTML='<i class=\'fas fa-store\'></i>'">
@@ -108,7 +95,6 @@
         </div>
 
         <div class="dashboard-grid">
-          <!-- Tarjetas de métricas tipo Alegra -->
           <div class="dash-card">
             <div class="dash-icon"><i class="fas fa-wallet"></i></div>
             <div class="dash-info">
@@ -146,7 +132,6 @@
           </div>
         </div>
 
-        <!-- Gráfica de Tendencias -->
         <div class="chart-container">
           <div style="display: flex; justify-content: space-between; margin-bottom: 15px;">
             <h3 style="color: var(--text-dark); font-size: 16px;">Tendencia de Ventas Diarias</h3>
@@ -234,7 +219,6 @@
   </div>
 
   <script>
-    // ===== LÓGICA BÁSICA DE UI =====
     const savedTheme = localStorage.getItem('theme') || 'light';
     document.documentElement.setAttribute('data-theme', savedTheme);
     window.addEventListener('DOMContentLoaded', () => {
@@ -279,6 +263,7 @@
     }
   </script>
 
-  <script type="module" src="app_panel.js?v=23.0"></script>
+  <!-- Asegúrate de cambiar la versión a v26.0 aquí también -->
+  <script type="module" src="app_panel.js?v=26.0"></script>
 </body>
 </html>

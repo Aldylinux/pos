@@ -15,77 +15,16 @@ const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getDatabase(app);
 
-// === CONTROL DE ACCESO (PIN MAESTRO AL ENTRAR) ===
-if (!localStorage.getItem('pos_rol')) localStorage.setItem('pos_rol', 'cajero');
-let currentRol = localStorage.getItem('pos_rol');
+const connectedRef = dbRef(db, ".info/connected");
+onValue(connectedRef, (snap) => {
+  if (typeof window.setNetworkBadge === 'function') window.setNetworkBadge(snap.val() === true);
+});
+
 let currentUID = null;
 let initialLoad = true;
 let historialGlobal = [];
 let inventarioBase = {};
 let miGrafica = null; 
-
-function actualizarUIPorRol() {
-  const cajaCajero = document.getElementById('rol-cajero-box');
-  const cajaAdmin = document.getElementById('rol-admin-box');
-  if (currentRol === 'admin') {
-    if(cajaCajero) cajaCajero.style.display = 'none';
-    if(cajaAdmin) cajaAdmin.style.display = 'block';
-  } else {
-    if(cajaCajero) cajaCajero.style.display = 'block';
-    if(cajaAdmin) cajaAdmin.style.display = 'none';
-  }
-}
-
-// Función que pide el PIN si un Cajero intenta entrar al Panel
-async function verificarAccesoAlPanel() {
-  if (currentRol === 'admin') {
-      // Si ya es admin, carga todo normalmente
-      cargarDatosCompletos();
-      return;
-  }
-
-  // Si es cajero, le pedimos la clave antes de dejarlo ver los números
-  const { value: pin } = await Swal.fire({
-    title: 'Acceso Denegado',
-    text: 'Esta sección es exclusiva para el administrador.',
-    input: 'password',
-    inputLabel: 'Ingresa el PIN Maestro',
-    inputPlaceholder: 'Por defecto: 1234',
-    inputAttributes: { maxlength: 4, autocapitalize: 'off', autocorrect: 'off' },
-    showCancelButton: true,
-    confirmButtonText: 'Desbloquear',
-    cancelButtonText: 'Regresar al POS',
-    confirmButtonColor: '#10b981',
-    cancelButtonColor: '#64748b',
-    allowOutsideClick: false,
-    allowEscapeKey: false
-  });
-
-  if (pin) {
-    const perfilRef = dbRef(db, `negocios/${currentUID}/perfil/pin_admin`); 
-    get(perfilRef).then(snap => {
-      const pinReal = snap.exists() ? String(snap.val()) : "1234";
-      if (pin === pinReal) {
-        localStorage.setItem('pos_rol', 'admin');
-        currentRol = 'admin';
-        actualizarUIPorRol();
-        Swal.fire({ icon: 'success', title: 'Acceso Concedido', showConfirmButton: false, timer: 1200 });
-        cargarDatosCompletos(); // Carga la gráfica y los ajustes
-      } else {
-        Swal.fire({ icon: 'error', title: 'PIN Incorrecto', text: 'Serás redirigido al Punto de Venta.', confirmButtonColor: '#e53935' })
-        .then(() => window.location.replace('pos'));
-      }
-    });
-  } else {
-    // Si presiona Cancelar, lo devuelve a facturar
-    window.location.replace('pos');
-  }
-}
-
-const connectedRef = dbRef(db, ".info/connected");
-onValue(connectedRef, (snap) => {
-  if (typeof window.setNetworkBadge === 'function') window.setNetworkBadge(snap.val() === true);
-});
 
 setPersistence(auth, browserLocalPersistence).then(() => {
   onAuthStateChanged(auth, (user) => {
@@ -95,10 +34,8 @@ setPersistence(auth, browserLocalPersistence).then(() => {
       const correoUsuarioSpan = document.getElementById('global-correo-usuario');
       if(correoUsuarioSpan) correoUsuarioSpan.textContent = user.email;
       
-      actualizarUIPorRol();
-      
-      // En lugar de expulsarlo ciegamente, verificamos su acceso
-      verificarAccesoAlPanel();
+      // CARGAMOS DIRECTAMENTE, SIN PEDIR PIN
+      cargarDatosCompletos();
       
     } else {
       if (!initialLoad) window.location.replace('/');
@@ -106,7 +43,6 @@ setPersistence(auth, browserLocalPersistence).then(() => {
     }
   });
 }).catch(console.error);
-
 
 // ==============================================================
 // CARGA DE DATOS PARA LA GRÁFICA Y EL FORMULARIO
@@ -137,9 +73,13 @@ function cargarDatosCompletos() {
           if (hdLogo) hdLogo.src = perfil.logo;
           if (sdLogo) sdLogo.src = perfil.logo;
           
-          document.getElementById('ajustes-logo-preview').src = perfil.logo;
-          document.getElementById('ajustes-logo-preview').style.display = 'block';
-          document.getElementById('ajustes-logo-icon').style.display = 'none';
+          const preview = document.getElementById('ajustes-logo-preview');
+          if (preview) {
+              preview.src = perfil.logo;
+              preview.style.display = 'block';
+          }
+          const logoIcon = document.getElementById('ajustes-logo-icon');
+          if (logoIcon) logoIcon.style.display = 'none';
       }
     }
   });
@@ -230,10 +170,17 @@ function procesarDashboard() {
       }
   });
 
-  document.getElementById('dash-ventas').textContent = formatearMoneda(ventasTotales);
-  document.getElementById('dash-ganancia').textContent = formatearMoneda(gananciaNeta);
-  document.getElementById('dash-creditos').textContent = formatearMoneda(cuentasPorCobrar);
-  document.getElementById('dash-cant-prods').textContent = cantidadProductosVendidos;
+  const ventasElem = document.getElementById('dash-ventas');
+  if (ventasElem) ventasElem.textContent = formatearMoneda(ventasTotales);
+  
+  const gananciaElem = document.getElementById('dash-ganancia');
+  if (gananciaElem) gananciaElem.textContent = formatearMoneda(gananciaNeta);
+  
+  const creditosElem = document.getElementById('dash-creditos');
+  if (creditosElem) creditosElem.textContent = formatearMoneda(cuentasPorCobrar);
+  
+  const cantProdsElem = document.getElementById('dash-cant-prods');
+  if (cantProdsElem) cantProdsElem.textContent = cantidadProductosVendidos;
 
   actualizarGrafica(resumenPorFecha, filtro);
 }
@@ -298,10 +245,14 @@ if(logoFile) {
       if (file) {
         const reader = new FileReader();
         reader.onload = function(event) {
-          document.getElementById('ajustes-logo-preview').src = event.target.result;
-          document.getElementById('ajustes-logo-preview').style.display = 'block';
-          document.getElementById('ajustes-logo-icon').style.display = 'none';
-          document.getElementById('ajustes-logo-preview').dataset.nuevo = "true"; 
+          const preview = document.getElementById('ajustes-logo-preview');
+          if (preview) {
+              preview.src = event.target.result;
+              preview.style.display = 'block';
+              preview.dataset.nuevo = "true"; 
+          }
+          const icon = document.getElementById('ajustes-logo-icon');
+          if (icon) icon.style.display = 'none';
         }
         reader.readAsDataURL(file);
       }
@@ -313,7 +264,8 @@ if(formAjustes) {
     formAjustes.addEventListener('submit', async (e) => {
         e.preventDefault();
         if (!navigator.onLine) {
-            Swal.fire({ icon: 'error', title: 'Sin conexión', text: 'No puedes guardar los ajustes sin internet.', confirmButtonColor: '#e53935' });
+            if (window.Swal) Swal.fire({ icon: 'error', title: 'Sin conexión', text: 'No puedes guardar los ajustes sin internet.', confirmButtonColor: '#e53935' });
+            else alert('No puedes guardar los ajustes sin internet.');
             return;
         }
 
@@ -347,11 +299,13 @@ if(formAjustes) {
             await update(dbRef(db, `negocios/${currentUID}/perfil`), perfilUpdates);
             await update(dbRef(db, `negocios/${currentUID}/configuracion_legal`), legalUpdates);
 
-            Swal.fire({ icon: 'success', title: 'Ajustes Guardados', text: 'La configuración de tu negocio ha sido actualizada.', confirmButtonColor: '#10b981' });
+            if (window.Swal) Swal.fire({ icon: 'success', title: 'Ajustes Guardados', text: 'La configuración de tu negocio ha sido actualizada.', confirmButtonColor: '#10b981' });
+            else alert('La configuración de tu negocio ha sido actualizada.');
 
         } catch (error) {
             console.error(error);
-            Swal.fire({ icon: 'error', title: 'Error', text: 'No se pudieron guardar los ajustes.', confirmButtonColor: '#e53935' });
+            if (window.Swal) Swal.fire({ icon: 'error', title: 'Error', text: 'No se pudieron guardar los ajustes.', confirmButtonColor: '#e53935' });
+            else alert('No se pudieron guardar los ajustes.');
         } finally {
             btn.innerHTML = `<i class="fas fa-save"></i> Guardar Cambios`;
             btn.disabled = false;
@@ -359,45 +313,26 @@ if(formAjustes) {
     });
 }
 
-
 window.cerrarSesion = function(e) { 
   if(e) e.preventDefault(); 
-  Swal.fire({
-    title: '¿Cerrar sesión?',
-    text: "Tendrás que volver a ingresar tus credenciales.",
-    icon: 'question',
-    showCancelButton: true,
-    confirmButtonColor: '#ef4444',
-    cancelButtonColor: '#64748b',
-    confirmButtonText: 'Sí, salir',
-    cancelButtonText: 'Cancelar'
-  }).then((result) => {
-    if (result.isConfirmed) {
-      signOut(auth).then(() => window.location.replace('/'));
-    }
-  });
-}
-
-// LOGICA DE PIN (Para desbloquearse/bloquearse desde aquí también)
-window.desbloquearAdmin = async function() {
-  const { value: pin } = await Swal.fire({ title: 'Acceso de Dueño', input: 'password', inputLabel: 'Ingresa tu PIN Maestro', inputPlaceholder: 'Por defecto: 1234', inputAttributes: { maxlength: 4, autocapitalize: 'off', autocorrect: 'off' }, showCancelButton: true, confirmButtonText: 'Desbloquear', confirmButtonColor: '#10b981' });
-  if (pin) {
-    get(dbRef(db, `negocios/${currentUID}/perfil/pin_admin`)).then(snap => {
-      if (pin === (snap.exists() ? String(snap.val()) : "1234")) {
-        localStorage.setItem('pos_rol', 'admin');
-        currentRol = 'admin';
-        actualizarUIPorRol();
-        Swal.fire({ icon: 'success', title: 'Modo Dueño Activado', showConfirmButton: false, timer: 1500 }).then(() => {
-            // Cerramos el menú y cargamos la gráfica
-            document.getElementById('profile-dropdown').classList.remove('active');
-            cargarDatosCompletos(); 
-        });
-      } else { Swal.fire({ icon: 'error', title: 'PIN Incorrecto', confirmButtonColor: '#e53935' }); }
-    });
+  if (window.Swal) {
+      Swal.fire({
+        title: '¿Cerrar sesión?',
+        text: "Tendrás que volver a ingresar tus credenciales.",
+        icon: 'question',
+        showCancelButton: true,
+        confirmButtonColor: '#ef4444',
+        cancelButtonColor: '#64748b',
+        confirmButtonText: 'Sí, salir',
+        cancelButtonText: 'Cancelar'
+      }).then((result) => {
+        if (result.isConfirmed) {
+          signOut(auth).then(() => window.location.replace('/'));
+        }
+      });
+  } else {
+      if (confirm('¿Seguro que deseas cerrar sesión?')) {
+          signOut(auth).then(() => window.location.replace('/'));
+      }
   }
-}
-
-window.bloquearCajero = function() {
-  localStorage.setItem('pos_rol', 'cajero');
-  window.location.replace('pos'); 
 }
