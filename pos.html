@@ -414,7 +414,15 @@
           </div>
         </div>
         <div id="lic-prueba-box" style="display: none; margin-bottom: 20px;">
-          <button class="lic-trial-btn" onclick="activarPrueba()">Activar 24 Horas de Prueba</button>
+          <!-- Mensaje que sale si faltan datos -->
+          <div id="lic-faltan-datos-msg" style="display: none; background: #fffbeb; border: 1px solid #fcd34d; padding: 15px; border-radius: 8px; margin-bottom: 15px; text-align: left;">
+            <p style="margin: 0 0 10px 0; color: #b45309; font-size: 13px; font-weight: bold;"><i class="fas fa-info-circle"></i> Configuración Inicial Requerida</p>
+            <p style="margin: 0; color: #92400e; font-size: 12px; line-height: 1.4;">Para activar tu prueba, primero debes registrar la información de tu negocio (Nombre y NIT).</p>
+            <button onclick="window.location.href='panel'" style="margin-top: 10px; width: 100%; padding: 8px; background: #f59e0b; color: white; border: none; border-radius: 6px; cursor: pointer; font-weight: bold; font-size: 12px;">Ir a Configurar Negocio</button>
+          </div>
+          
+          <!-- Botón de prueba original (se oculta si faltan datos) -->
+          <button id="btn-activar-prueba" class="lic-trial-btn" onclick="activarPrueba()" style="display: none;">Activar 24 Horas de Prueba</button>
         </div>
         <div class="lic-footer-action" id="lic-footer-action" style="display: none;">
           <div class="lic-countdown-box">
@@ -575,6 +583,6 @@
   </script>
 
   <!-- ES FUNDAMENTAL CARGAR EL JS PARA QUE SE APLIQUEN LAS FUNCIONES DE LOS BOTONES -->
-  <script type="module" src="app.js?v=27"></script>
+  <script type="module" src="app.js?v=29"></script>
 </body>
 </html>

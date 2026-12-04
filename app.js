@@ -175,12 +175,26 @@ function procesarEstadoLicencia(licencia, serverTime, numProductos, numVentas, p
   if(document.getElementById('lic-stat-prods')) document.getElementById('lic-stat-prods').textContent = numProductos;
 
   if (!licencia) {
-      textoFelicitacion.textContent = "Activa tu prueba gratuita para empezar a controlar tu negocio y registrar productos.";
+      textoFelicitacion.textContent = "Bienvenido a Premium POS. Comienza a controlar tu negocio hoy.";
       btnCerrar.style.display = 'none';
       warningBox.style.display = 'none';
       paymentSection.style.display = 'none';
       footerAction.style.display = 'none';
       pruebaBox.style.display = 'block';
+      
+      const btnActivar = document.getElementById('btn-activar-prueba');
+      const msgFaltanDatos = document.getElementById('lic-faltan-datos-msg');
+      
+      // Validación: Si no hay perfilDatos o faltan el nombre_comercial y el documento
+      if (!perfilDatos || !perfilDatos.nombre_comercial || perfilDatos.nombre_comercial.trim() === "" || !perfilDatos.documento || perfilDatos.documento.trim() === "") {
+          if (btnActivar) btnActivar.style.display = 'none';
+          if (msgFaltanDatos) msgFaltanDatos.style.display = 'block';
+      } else {
+          // Si ya llenó los datos, habilitamos el botón de prueba
+          if (btnActivar) btnActivar.style.display = 'block';
+          if (msgFaltanDatos) msgFaltanDatos.style.display = 'none';
+      }
+      
       modal.style.display = 'flex';
       return;
   }
