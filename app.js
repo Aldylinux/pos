@@ -291,8 +291,11 @@ window.activarPrueba = async function() {
       Swal.fire({
         icon: 'success',
         title: '¡Prueba Activada!',
-        text: 'Tu día de prueba ha comenzado. Registra tus productos y haz tu primera venta.',
+        text: 'Tu día de prueba ha comenzado. Prepárate para conocer el sistema.',
         confirmButtonColor: '#10b981'
+      }).then(() => {
+        // CUANDO LE DAN OK A LA ALERTA, DISPARAMOS EL RECORRIDO:
+        window.iniciarTour();
       });
     } else {
       alert('Tu día de prueba ha comenzado. Registra tus productos y haz tu primera venta.');
@@ -972,4 +975,68 @@ window.cerrarSesion = function(e) {
       signOut(auth).then(() => window.location.replace('/'));
     }
   }
+}
+
+// ==============================================================
+// RECORRIDO GUIADO PARA USUARIOS NUEVOS (ONBOARDING)
+// ==============================================================
+window.iniciarTour = function() {
+  const driver = window.driver.js.driver;
+  
+  const tourObj = driver({
+    showProgress: true,
+    doneBtnText: '¡Empezar a trabajar!',
+    nextBtnText: 'Siguiente &rarr;',
+    prevBtnText: '&larr; Anterior',
+    progressText: 'Paso {{current}} de {{total}}',
+    allowClose: false, // Obliga al usuario a ver el mini-tutorial
+    steps: [
+      { 
+        popover: { 
+          title: '¡Bienvenido a Premium POS! 🚀', 
+          description: 'Vamos a dar un recorrido súper rápido para que aprendas a usar tu nuevo sistema. ¡Será cuestión de segundos!' 
+        } 
+      },
+      { 
+        element: 'a[href="inventario"]', 
+        popover: { 
+          title: '1. Tu Inventario', 
+          description: '¡Aquí empieza todo! En esta sección podrás registrar tus productos, ponerles foto, precios y controlar tu stock.', 
+          side: "right", align: 'start' 
+        } 
+      },
+      { 
+        element: '.search-box', 
+        popover: { 
+          title: '2. Buscador Rápido', 
+          description: 'Cuando ya tengas productos, búscalos aquí por nombre o escanéalos con tu lector de código de barras.', 
+          side: "bottom", align: 'start' 
+        } 
+      },
+      { 
+        element: '#cart-panel', 
+        popover: { 
+          title: '3. Panel de Facturación', 
+          description: 'Los productos que selecciones aparecerán aquí. Podrás aplicar descuentos, elegir al cliente, y cobrar en efectivo o a crédito (Sistecrédito, PayJoy, etc).', 
+          side: "left", align: 'start' 
+        } 
+      },
+      { 
+        element: 'a[href="panel"]', 
+        popover: { 
+          title: '4. Panel Financiero', 
+          description: 'Aquí verás las gráficas de tus ganancias reales y podrás actualizar el Logo y NIT de tu negocio para que salgan en los recibos.', 
+          side: "right", align: 'start' 
+        } 
+      },
+      { 
+        popover: { 
+          title: '¡Todo listo! 🎉', 
+          description: 'Ya tienes el control total de tu negocio. El primer paso lógico es ir al Inventario y crear tu primer producto. ¡Mucho éxito!' 
+        } 
+      }
+    ]
+  });
+  
+  tourObj.drive();
 }
