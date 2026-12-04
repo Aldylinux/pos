@@ -1,4 +1,4 @@
-const CACHE_NAME = 'pos-tecnoaldy-v24'; // ⚠️ OBLIGATORIO SUBIR ESTO PARA ROMPER EL CACHÉ
+const CACHE_NAME = 'pos-tecnoaldy-v25'; // ⚠️ OBLIGATORIO SUBIR ESTO PARA ROMPER EL CACHÉ
 
 const urlsToCache = [
   './',
@@ -6,10 +6,10 @@ const urlsToCache = [
   './pos',
   './inventario',
   './historial',
-  './style.css?v=24.0',
-  './app.js?v=24.0',
-  './app_inventario.js?v=24.0',
-  './app_historial.js?v=24.0',
+  './style.css?v=25.0',
+  './app.js?v=25.0',
+  './app_inventario.js?v=25.0',
+  './app_historial.js?v=25.0',
   './logo.png'
 ];
 

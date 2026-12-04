@@ -16,7 +16,8 @@
   <!-- LIBRERÍA SWEETALERT2 PARA ALERTAS BONITAS -->
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
   
-  <link rel="stylesheet" href="style.css?v=22.0">
+  <!-- Actualizamos versión para limpiar caché -->
+  <link rel="stylesheet" href="style.css?v=24.0">
 </head>
 <body>
 
@@ -76,7 +77,7 @@
         <img src="logo.png" alt="Logo" class="sidebar-logo" onerror="this.outerHTML='<i class=\'fas fa-store\'></i>'">
       </div>
       <a href="panel" class="nav-link"><i class="fas fa-chart-pie" title="Panel & Ajustes"></i></a>
-      <a href="pos" class="nav-link"><i class="fas fa-th-large" title="Punto de Venta"></i></a>
+      <a href="pos" class="nav-link"><i class="fas fa-th-large active" title="Punto de Venta"></i></a>
       <a href="inventario" class="nav-link"><i class="fas fa-box" title="Inventario"></i></a>
       <a href="historial" class="nav-link"><i class="fas fa-file-invoice" title="Historial"></i></a>
       <div class="theme-switch" onclick="window.toggleTheme()" title="Cambiar tema">
@@ -187,6 +188,72 @@
         </div>
       </div>
     </aside>
+  </div>
+
+  <!-- ================= MODAL NUEVO CLIENTE (INYECCIÓN APLICADA AQUÍ) ================= -->
+  <div class="modal-overlay" id="modal-cliente" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); justify-content: center; align-items: center; z-index: 1000000;">
+    <div class="modal" style="background: var(--bg-panel); padding: 30px; border-radius: 12px; width: 100%; max-width: 500px; box-shadow: 0 20px 40px rgba(0,0,0,0.2);">
+      
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+        <h3 style="color: var(--text-dark); margin: 0; font-size: 18px;"><i class="fas fa-user-plus" style="color: #0ea5e9;"></i> Registrar Nuevo Cliente</h3>
+        <button type="button" onclick="cerrarModalCliente()" style="background: none; border: none; font-size: 24px; color: var(--text-muted); cursor: pointer;">&times;</button>
+      </div>
+      
+      <form id="form-cliente">
+        <div style="display: flex; gap: 15px; margin-bottom: 15px;">
+          <div style="flex: 1;">
+            <label style="font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 5px;">Tipo Doc</label>
+            <select id="cli-tipo-doc" class="modal-input" required>
+              <option value="CC">Cédula (CC)</option>
+              <option value="NIT">NIT</option>
+              <option value="CE">Cédula Ext. (CE)</option>
+            </select>
+          </div>
+          <div style="flex: 2;">
+            <label style="font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 5px;">Documento <span style="color: #e53935;">*</span></label>
+            <input type="number" id="cli-doc" class="modal-input" required>
+          </div>
+        </div>
+
+        <div style="display: flex; gap: 15px; margin-bottom: 15px;">
+          <div style="flex: 1;">
+            <label style="font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 5px;">Primer Nombre <span style="color: #e53935;">*</span></label>
+            <input type="text" id="cli-nombre1" class="modal-input" required>
+          </div>
+          <div style="flex: 1;">
+            <label style="font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 5px;">Segundo Nombre</label>
+            <input type="text" id="cli-nombre2" class="modal-input">
+          </div>
+        </div>
+
+        <div style="display: flex; gap: 15px; margin-bottom: 15px;">
+          <div style="flex: 1;">
+            <label style="font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 5px;">Apellidos <span style="color: #e53935;">*</span></label>
+            <input type="text" id="cli-apellido" class="modal-input" required>
+          </div>
+          <div style="flex: 1;">
+            <label style="font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 5px;">Teléfono / Celular <span style="color: #e53935;">*</span></label>
+            <input type="number" id="cli-tel" class="modal-input" required>
+          </div>
+        </div>
+
+        <div style="display: flex; gap: 15px; margin-bottom: 20px;">
+          <div style="flex: 1;">
+            <label style="font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 5px;">Ciudad</label>
+            <input type="text" id="cli-ciudad" class="modal-input">
+          </div>
+          <div style="flex: 1;">
+            <label style="font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 5px;">Correo (Opcional)</label>
+            <input type="email" id="cli-correo" class="modal-input">
+          </div>
+        </div>
+
+        <div style="display: flex; justify-content: flex-end; gap: 10px; border-top: 1px solid var(--border-color); padding-top: 15px;">
+          <button type="button" onclick="cerrarModalCliente()" style="padding: 10px 20px; background: var(--bg-panel); border: 1px solid var(--border-color); color: var(--text-dark); border-radius: 6px; cursor: pointer; font-weight: bold;">Cancelar</button>
+          <button type="submit" id="btn-guardar-cliente" style="padding: 10px 20px; background: #0ea5e9; color: white; border: none; border-radius: 6px; cursor: pointer; font-weight: bold;">Guardar Cliente</button>
+        </div>
+      </form>
+    </div>
   </div>
 
   <!-- MODAL DE PAGO (CORREGIDO PARA MOSTRARSE SIEMPRE ARRIBA) -->
@@ -423,9 +490,46 @@
         badge.style.color = '#dc2626';
       }
     };
+
+    // ==========================================
+    // INSTALADOR PWA (POS PARA WINDOWS) AÑADIDO 
+    // ==========================================
+    let deferredPrompt;
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPrompt = e; 
+    });
+
+    window.descargarApp = async function() {
+      const profDrop = document.getElementById('profile-dropdown');
+      if(profDrop) profDrop.classList.remove('active');
+
+      if (deferredPrompt) {
+        deferredPrompt.prompt();
+        const { outcome } = await deferredPrompt.userChoice;
+        if (outcome === 'accepted') {
+          console.log('App instalada con éxito');
+        }
+        deferredPrompt = null;
+      } else {
+        Swal.fire({
+          icon: 'info',
+          title: 'Instalación',
+          text: 'La aplicación ya está instalada o tu navegador no soporta la instalación directa. Si usas Chrome o Edge, busca el ícono de instalar en la barra de direcciones (arriba a la derecha).',
+          confirmButtonColor: '#0ea5e9'
+        });
+      }
+    };
+
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js')
+          .catch(err => console.log('Fallo al registrar Service Worker:', err));
+      });
+    }
   </script>
 
-  <!-- ES FUNDAMENTAL CARGAR EL JS CON LA VERSIÓN 22 PARA QUE SE APLIQUEN LAS FUNCIONES DE LOS BOTONES -->
-  <script type="module" src="app.js?v=22.0"></script>
+  <!-- ES FUNDAMENTAL CARGAR EL JS PARA QUE SE APLIQUEN LAS FUNCIONES DE LOS BOTONES -->
+  <script type="module" src="app.js?v=24.0"></script>
 </body>
 </html>
