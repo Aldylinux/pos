@@ -15,20 +15,6 @@ const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getDatabase(app);
 
-// ====== SISTEMA DE ROLES ======
-if (!localStorage.getItem('pos_rol')) localStorage.setItem('pos_rol', 'cajero');
-const currentRol = localStorage.getItem('pos_rol');
-
-function actualizarUIPorRol() {
-  if (currentRol === 'admin') {
-    const cajaCajero = document.getElementById('rol-cajero-box');
-    const cajaAdmin = document.getElementById('rol-admin-box');
-    if(cajaCajero) cajaCajero.style.display = 'none';
-    if(cajaAdmin) cajaAdmin.style.display = 'block';
-  }
-  // No ocultamos el resumen de caja porque nos confirmaste que el cajero sí debe verlo
-}
-
 const connectedRef = ref(db, ".info/connected");
 onValue(connectedRef, (snap) => {
   if (typeof window.setNetworkBadge === 'function') {
@@ -53,7 +39,6 @@ setPersistence(auth, browserLocalPersistence).then(() => {
       const correoUsuarioSpan = document.getElementById('global-correo-usuario');
       if(correoUsuarioSpan) correoUsuarioSpan.textContent = user.email;
       
-      actualizarUIPorRol();
       cargarHistorial();
     } else {
       if (!initialLoad) window.location.replace('/');
@@ -113,11 +98,7 @@ function renderizarTablaYCuadre() {
       totalCaja += venta.total;
       contadorComprobantes++;
 
-      // BOTÓN ELIMINAR SOLO VISIBLE PARA EL DUEÑO (ADMIN)
-      let btnEliminarHTML = '';
-      if (currentRol === 'admin') {
-          btnEliminarHTML = `<button class="btn-reimprimir" style="color: #e53935; border-color: #fee2e2; background: #fef2f2;" onclick="eliminarFactura('${venta.id}', '${venta.comprobante}')" title="Eliminar Factura Permanentemente"><i class="fas fa-trash-alt"></i></button>`;
-      }
+      const btnEliminarHTML = `<button class="btn-reimprimir" style="color: #e53935; border-color: #fee2e2; background: #fef2f2;" onclick="eliminarFactura('${venta.id}', '${venta.comprobante}')" title="Eliminar Factura Permanentemente"><i class="fas fa-trash-alt"></i></button>`;
 
       const tr = document.createElement('tr');
       tr.innerHTML = `
@@ -147,7 +128,7 @@ function renderizarTablaYCuadre() {
 
 if (inputFecha) inputFecha.addEventListener('change', renderizarTablaYCuadre);
 
-// ================= ELIMINAR FACTURA (SOLO ADMIN) =================
+// ================= ELIMINAR FACTURA =================
 window.eliminarFactura = function(idVenta, comprobante) {
   if (window.Swal) {
     Swal.fire({
@@ -454,39 +435,4 @@ window.cerrarSesion = function(e) {
       signOut(auth).then(() => window.location.replace('/'));
     }
   }
-}
-
-// ====== LOGICA DE PIN DE DESBLOQUEO ======
-if (!localStorage.getItem('pos_rol')) localStorage.setItem('pos_rol', 'cajero');
-
-window.desbloquearAdmin = async function() {
-  const { value: pin } = await Swal.fire({
-    title: 'Acceso de Dueño',
-    input: 'password',
-    inputLabel: 'Ingresa tu PIN Maestro de 4 dígitos',
-    inputPlaceholder: 'Por defecto: 1234',
-    inputAttributes: { maxlength: 4, autocapitalize: 'off', autocorrect: 'off' },
-    showCancelButton: true,
-    confirmButtonText: 'Desbloquear',
-    cancelButtonText: 'Cancelar',
-    confirmButtonColor: '#10b981'
-  });
-
-  if (pin) {
-    const perfilRef = ref(db, `negocios/${currentUID}/perfil/pin_admin`); 
-    get(perfilRef).then(snap => {
-      const pinReal = snap.exists() ? String(snap.val()) : "1234";
-      if (pin === pinReal) {
-        localStorage.setItem('pos_rol', 'admin');
-        Swal.fire({ icon: 'success', title: 'Modo Dueño Activado', text: 'Tienes control total del sistema.', timer: 1500, showConfirmButton: false }).then(() => window.location.reload());
-      } else {
-        Swal.fire({ icon: 'error', title: 'PIN Incorrecto', text: 'El código ingresado no es válido.', confirmButtonColor: '#e53935' });
-      }
-    });
-  }
-}
-
-window.bloquearCajero = function() {
-  localStorage.setItem('pos_rol', 'cajero');
-  window.location.reload();
 }

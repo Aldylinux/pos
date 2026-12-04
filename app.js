@@ -863,17 +863,17 @@ window.procesarCobro = async function() {
       await update(ref(db), updates);
       await set(push(ref(db, `negocios/${currentUID}/historial`)), registroVenta);
     } catch (error) { 
-      guardarVentaOffline(registroVenta, carrito);
+      window.guardarVentaOffline(registroVenta, carrito);
     }
   } else {
-    guardarVentaOffline(registroVenta, carrito);
+    window.guardarVentaOffline(registroVenta, carrito);
   }
 
   window.vaciarCarrito(); window.cerrarModalPago();
   document.getElementById('cuota-inicial').value = ''; document.getElementById('abono-plataforma').value = '';
 }
 
-function guardarVentaOffline(venta, carritoActual) {
+window.guardarVentaOffline = function(venta, carritoActual) {
   let cola = JSON.parse(localStorage.getItem('pos_ventas_offline') || '[]');
   cola.push({ venta, carritoActual });
   localStorage.setItem('pos_ventas_offline', JSON.stringify(cola));
@@ -942,39 +942,4 @@ window.cerrarSesion = function(e) {
       signOut(auth).then(() => window.location.replace('/'));
     }
   }
-}
-
-// ====== LOGICA DE PIN DE DESBLOQUEO ======
-if (!localStorage.getItem('pos_rol')) localStorage.setItem('pos_rol', 'cajero');
-
-window.desbloquearAdmin = async function() {
-  const { value: pin } = await Swal.fire({
-    title: 'Acceso de Dueño',
-    input: 'password',
-    inputLabel: 'Ingresa tu PIN Maestro de 4 dígitos',
-    inputPlaceholder: 'Por defecto: 1234',
-    inputAttributes: { maxlength: 4, autocapitalize: 'off', autocorrect: 'off' },
-    showCancelButton: true,
-    confirmButtonText: 'Desbloquear',
-    cancelButtonText: 'Cancelar',
-    confirmButtonColor: '#10b981'
-  });
-
-  if (pin) {
-    const perfilRef = ref(db, `negocios/${currentUID}/perfil/pin_admin`); 
-    get(perfilRef).then(snap => {
-      const pinReal = snap.exists() ? String(snap.val()) : "1234";
-      if (pin === pinReal) {
-        localStorage.setItem('pos_rol', 'admin');
-        Swal.fire({ icon: 'success', title: 'Modo Dueño Activado', text: 'Tienes control total del sistema.', timer: 1500, showConfirmButton: false }).then(() => window.location.reload());
-      } else {
-        Swal.fire({ icon: 'error', title: 'PIN Incorrecto', text: 'El código ingresado no es válido.', confirmButtonColor: '#e53935' });
-      }
-    });
-  }
-}
-
-window.bloquearCajero = function() {
-  localStorage.setItem('pos_rol', 'cajero');
-  window.location.reload();
 }

@@ -15,7 +15,6 @@ const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getDatabase(app);
 
-// ======================== DETECTOR DE RED REAL ========================
 const connectedRef = dbRef(db, ".info/connected");
 onValue(connectedRef, (snap) => {
   if (typeof window.setNetworkBadge === 'function') {
@@ -27,46 +26,6 @@ let currentUID = null;
 let initialLoad = true;
 let productosInventario = []; 
 
-// === MANEJO DE ROLES ===
-if (!localStorage.getItem('pos_rol')) localStorage.setItem('pos_rol', 'cajero');
-let currentRol = localStorage.getItem('pos_rol');
-
-function actualizarUIPorRol() {
-  const cajaCajero = document.getElementById('rol-cajero-box');
-  const cajaAdmin = document.getElementById('rol-admin-box');
-  if (currentRol === 'admin') {
-    if(cajaCajero) cajaCajero.style.display = 'none';
-    if(cajaAdmin) cajaAdmin.style.display = 'block';
-  } else {
-    if(cajaCajero) cajaCajero.style.display = 'block';
-    if(cajaAdmin) cajaAdmin.style.display = 'none';
-  }
-}
-
-// Verificamos si es admin antes de dejarlo ver los datos
-function verificarAccesoInventario() {
-  if (currentRol !== 'admin') {
-    if (window.Swal) {
-      Swal.fire({
-        icon: 'error',
-        title: 'Acceso Restringido',
-        text: 'Solo el dueño del negocio puede acceder y modificar el inventario.',
-        confirmButtonColor: '#e53935',
-        allowOutsideClick: false
-      }).then(() => {
-        window.location.replace('pos'); 
-      });
-    } else {
-      alert('Acceso Restringido: Solo el dueño puede ver el inventario.');
-      window.location.replace('pos');
-    }
-  } else {
-    // Si es admin, cargamos los datos
-    cargarPerfilNegocio();
-    cargarInventario();
-  }
-}
-
 setPersistence(auth, browserLocalPersistence).then(() => {
   onAuthStateChanged(auth, (user) => {
     if (user) {
@@ -76,9 +35,8 @@ setPersistence(auth, browserLocalPersistence).then(() => {
       const correoUsuarioSpan = document.getElementById('global-correo-usuario');
       if(correoUsuarioSpan) correoUsuarioSpan.textContent = user.email;
       
-      actualizarUIPorRol();
-      verificarAccesoInventario();
-      
+      cargarPerfilNegocio();
+      cargarInventario();
     } else {
       if (!initialLoad) {
           window.location.replace('/');
@@ -377,42 +335,4 @@ window.activarGaleria = function() {
   const input = document.getElementById('prod-imagen');
   input.removeAttribute('capture');
   input.click();
-}
-
-// ====== LOGICA DE PIN DE DESBLOQUEO ======
-window.desbloquearAdmin = async function() {
-  const { value: pin } = await Swal.fire({
-    title: 'Acceso de Dueño',
-    input: 'password',
-    inputLabel: 'Ingresa tu PIN Maestro de 4 dígitos',
-    inputPlaceholder: 'Por defecto: 1234',
-    inputAttributes: { maxlength: 4, autocapitalize: 'off', autocorrect: 'off' },
-    showCancelButton: true,
-    confirmButtonText: 'Desbloquear',
-    cancelButtonText: 'Cancelar',
-    confirmButtonColor: '#10b981'
-  });
-
-  if (pin) {
-    const perfilRef = dbRef(db, `negocios/${currentUID}/perfil/pin_admin`); 
-    get(perfilRef).then(snap => {
-      const pinReal = snap.exists() ? String(snap.val()) : "1234";
-      if (pin === pinReal) {
-        localStorage.setItem('pos_rol', 'admin');
-        currentRol = 'admin'; // Actualiza variable global de inmediato
-        Swal.fire({ icon: 'success', title: 'Modo Dueño Activado', text: 'Tienes control total del sistema.', timer: 1500, showConfirmButton: false }).then(() => {
-            actualizarUIPorRol();
-            cargarPerfilNegocio(); // Carga la interfaz de inventario
-            cargarInventario();
-        });
-      } else {
-        Swal.fire({ icon: 'error', title: 'PIN Incorrecto', text: 'El código ingresado no es válido.', confirmButtonColor: '#e53935' });
-      }
-    });
-  }
-}
-
-window.bloquearCajero = function() {
-  localStorage.setItem('pos_rol', 'cajero');
-  window.location.replace('pos'); // El cajero no debe estar aquí, chao chao
 }
