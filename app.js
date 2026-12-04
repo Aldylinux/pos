@@ -81,27 +81,42 @@ function cargarDesdeCacheLocal() {
   }
 }
 
+// ==============================================================
+// 🟢 CORRECCIÓN: CARGA DE PERFIL PARA USUARIOS 100% NUEVOS
+// ==============================================================
 function cargarPerfilYProductos() {
   const negocioRef = ref(db, `negocios/${currentUID}`);
   get(negocioRef).then((snapshot) => {
+    let perfilDatos = null; // Empezamos asumiendo que no tiene datos
+
     if (snapshot.exists()) {
       const data = snapshot.val();
-      comercioActivo = {
-        nombre: data.perfil.nombre_comercial,
-        propietario: data.perfil.propietario,
-        nit: data.perfil.documento,
-        direccion: data.perfil.direccion,
-        telefono: data.perfil.telefono,
-        leyenda: data.configuracion_legal.leyenda,
-        prefijo: data.configuracion_legal.prefijo_documento
-      };
-      
-      localStorage.setItem('pos_perfil', JSON.stringify(comercioActivo));
+      if (data.perfil) {
+          perfilDatos = data.perfil;
+          comercioActivo = {
+            nombre: data.perfil.nombre_comercial || "",
+            propietario: data.perfil.propietario || "",
+            nit: data.perfil.documento || "",
+            direccion: data.perfil.direccion || "",
+            telefono: data.perfil.telefono || "",
+            leyenda: (data.configuracion_legal && data.configuracion_legal.leyenda) ? data.configuracion_legal.leyenda : "",
+            prefijo: (data.configuracion_legal && data.configuracion_legal.prefijo_documento) ? data.configuracion_legal.prefijo_documento : ""
+          };
+          
+          localStorage.setItem('pos_perfil', JSON.stringify(comercioActivo));
+          const nombreGlobalSpan = document.getElementById('global-nombre-negocio');
+          if (nombreGlobalSpan) nombreGlobalSpan.textContent = comercioActivo.nombre || "Nuevo Comercio";
+          cargarVendedoresLocales();
+      }
+    } else {
+      // Si la carpeta no existe (usuario nuevecito), le ponemos un nombre por defecto en la barra
       const nombreGlobalSpan = document.getElementById('global-nombre-negocio');
-      if (nombreGlobalSpan) nombreGlobalSpan.textContent = comercioActivo.nombre;
-      cargarVendedoresLocales();
-      verificarLicencia(data.perfil);
+      if (nombreGlobalSpan) nombreGlobalSpan.textContent = "Configurar Negocio";
     }
+
+    // ¡LA CLAVE ESTÁ AQUÍ! Llamamos al escudo de licencia SIEMPRE, 
+    // incluso si "perfilDatos" es null.
+    verificarLicencia(perfilDatos);
   });
 
   const inventarioRef = ref(db, `negocios/${currentUID}/inventario`);
@@ -174,6 +189,7 @@ function procesarEstadoLicencia(licencia, serverTime, numProductos, numVentas, p
   
   if(document.getElementById('lic-stat-prods')) document.getElementById('lic-stat-prods').textContent = numProductos;
 
+  // 🟢 CORRECCIÓN: LÓGICA DEL ESCUDO PARA EL BOTÓN DE PRUEBA VS FALTAN DATOS
   if (!licencia) {
       textoFelicitacion.textContent = "Bienvenido a Premium POS. Comienza a controlar tu negocio hoy.";
       btnCerrar.style.display = 'none';
@@ -185,16 +201,16 @@ function procesarEstadoLicencia(licencia, serverTime, numProductos, numVentas, p
       const btnActivar = document.getElementById('btn-activar-prueba');
       const msgFaltanDatos = document.getElementById('lic-faltan-datos-msg');
       
-      // Validación: Si no hay perfilDatos o faltan el nombre_comercial y el documento
-      if (!perfilDatos || !perfilDatos.nombre_comercial || perfilDatos.nombre_comercial.trim() === "" || !perfilDatos.documento || perfilDatos.documento.trim() === "") {
+      // Validamos si es usuario nuevo sin datos guardados
+      if (!perfilDatos || !perfilDatos.nombre_comercial || String(perfilDatos.nombre_comercial).trim() === "" || !perfilDatos.documento || String(perfilDatos.documento).trim() === "") {
           if (btnActivar) btnActivar.style.display = 'none';
           if (msgFaltanDatos) msgFaltanDatos.style.display = 'block';
       } else {
-          // Si ya llenó los datos, habilitamos el botón de prueba
+          // Si ya configuró su negocio en el panel, le habilitamos la prueba
           if (btnActivar) btnActivar.style.display = 'block';
           if (msgFaltanDatos) msgFaltanDatos.style.display = 'none';
       }
-      
+
       modal.style.display = 'flex';
       return;
   }
