@@ -81,13 +81,10 @@ function cargarDesdeCacheLocal() {
   }
 }
 
-// ==============================================================
-// 🟢 CORRECCIÓN: CARGA DE PERFIL PARA USUARIOS 100% NUEVOS
-// ==============================================================
 function cargarPerfilYProductos() {
   const negocioRef = ref(db, `negocios/${currentUID}`);
   get(negocioRef).then((snapshot) => {
-    let perfilDatos = null; // Empezamos asumiendo que no tiene datos
+    let perfilDatos = null;
 
     if (snapshot.exists()) {
       const data = snapshot.val();
@@ -109,13 +106,10 @@ function cargarPerfilYProductos() {
           cargarVendedoresLocales();
       }
     } else {
-      // Si la carpeta no existe (usuario nuevecito), le ponemos un nombre por defecto en la barra
       const nombreGlobalSpan = document.getElementById('global-nombre-negocio');
       if (nombreGlobalSpan) nombreGlobalSpan.textContent = "Configurar Negocio";
     }
 
-    // ¡LA CLAVE ESTÁ AQUÍ! Llamamos al escudo de licencia SIEMPRE, 
-    // incluso si "perfilDatos" es null.
     verificarLicencia(perfilDatos);
   });
 
@@ -189,10 +183,9 @@ function procesarEstadoLicencia(licencia, serverTime, numProductos, numVentas, p
   
   if(document.getElementById('lic-stat-prods')) document.getElementById('lic-stat-prods').textContent = numProductos;
 
-  // 🟢 CORRECCIÓN: LÓGICA DEL ESCUDO PARA EL BOTÓN DE PRUEBA VS FALTAN DATOS
   if (!licencia) {
       textoFelicitacion.textContent = "Bienvenido a Premium POS. Comienza a controlar tu negocio hoy.";
-      btnCerrar.style.display = 'none';
+      if(btnCerrar) btnCerrar.style.display = 'none';
       warningBox.style.display = 'none';
       paymentSection.style.display = 'none';
       footerAction.style.display = 'none';
@@ -201,12 +194,10 @@ function procesarEstadoLicencia(licencia, serverTime, numProductos, numVentas, p
       const btnActivar = document.getElementById('btn-activar-prueba');
       const msgFaltanDatos = document.getElementById('lic-faltan-datos-msg');
       
-      // Validamos si es usuario nuevo sin datos guardados
       if (!perfilDatos || !perfilDatos.nombre_comercial || String(perfilDatos.nombre_comercial).trim() === "" || !perfilDatos.documento || String(perfilDatos.documento).trim() === "") {
           if (btnActivar) btnActivar.style.display = 'none';
           if (msgFaltanDatos) msgFaltanDatos.style.display = 'block';
       } else {
-          // Si ya configuró su negocio en el panel, le habilitamos la prueba
           if (btnActivar) btnActivar.style.display = 'block';
           if (msgFaltanDatos) msgFaltanDatos.style.display = 'none';
       }
@@ -215,6 +206,7 @@ function procesarEstadoLicencia(licencia, serverTime, numProductos, numVentas, p
       return;
   }
 
+  // CÁLCULO DE TIEMPOS CORREGIDO
   const tiempoRestante = licencia.fecha_vencimiento - serverTime;
   const diasRestantes = tiempoRestante / (1000 * 60 * 60 * 24);
   
@@ -223,34 +215,28 @@ function procesarEstadoLicencia(licencia, serverTime, numProductos, numVentas, p
   const mes = new Intl.DateTimeFormat('es-ES', opcionesMes).format(f);
   textoFecha.textContent = `${f.getDate()} de ${mes.charAt(0).toUpperCase() + mes.slice(1)} de ${f.getFullYear()}`;
 
-  if (diasRestantes > 1.5) {
-      if (modal.style.display === 'flex') {
-          if(btnStatus) {
-              btnStatus.className = 'lic-status-btn success';
-              btnStatus.innerHTML = '<i class="fas fa-check-circle"></i> ¡Pago realizado!';
-          }
-          setTimeout(() => { modal.style.display = 'none'; }, 2000);
-      } else {
-          modal.style.display = 'none';
-      }
+  // 1. SI TIENE MÁS DE 1.5 DÍAS, O SI ESTÁ EN PRUEBA Y AÚN LE QUEDA TIEMPO: ¡OCULTAR MODAL!
+  if (diasRestantes > 1.5 || (licencia.estado === 'prueba' && diasRestantes > 0)) {
+      modal.style.display = 'none';
       return;
   }
 
-  pruebaBox.style.display = 'none';
-  warningBox.style.display = 'flex';
-  paymentSection.style.display = 'flex';
-  
-  if (btnStatus.className !== 'lic-status-btn success') {
-      btnStatus.className = 'lic-status-btn pending';
-      btnStatus.innerHTML = '<i class="fas fa-hourglass-half"></i> Pendiente de pago...';
-  }
-
+  // 2. SI LA LICENCIA EXPIRÓ (<= 0)
   if (diasRestantes <= 0) {
+      pruebaBox.style.display = 'none';
+      warningBox.style.display = 'flex';
+      paymentSection.style.display = 'flex';
+      
+      if (btnStatus) {
+          btnStatus.className = 'lic-status-btn pending';
+          btnStatus.innerHTML = '<i class="fas fa-hourglass-half"></i> Pendiente de pago...';
+      }
+
       textoFelicitacion.textContent = "Gracias por tu excelente trabajo, pero tu periodo ha terminado.";
       tituloAlerta.textContent = "Tu licencia ha expirado";
       tituloAlerta.style.color = "#dc2626";
       
-      btnCerrar.style.display = 'none'; 
+      if(btnCerrar) btnCerrar.style.display = 'none'; 
       footerAction.style.display = 'flex';
       modal.style.display = 'flex';
       
@@ -258,12 +244,22 @@ function procesarEstadoLicencia(licencia, serverTime, numProductos, numVentas, p
       return;
   }
 
+  // 3. SI LA LICENCIA PAGA ESTÁ PRÓXIMA A VENCER (Entre 0 y 1.5 días)
   if (diasRestantes > 0 && diasRestantes <= 1.5) {
+      pruebaBox.style.display = 'none';
+      warningBox.style.display = 'flex';
+      paymentSection.style.display = 'flex';
+      
+      if (btnStatus) {
+          btnStatus.className = 'lic-status-btn pending';
+          btnStatus.innerHTML = '<i class="fas fa-hourglass-half"></i> Pendiente de pago...';
+      }
+
       textoFelicitacion.textContent = "Felicitaciones por el excelente trabajo que has realizado en tu negocio.";
       tituloAlerta.textContent = "Tu licencia está próxima a vencerse";
       tituloAlerta.style.color = "#dc2626";
       
-      btnCerrar.style.display = 'block'; 
+      if(btnCerrar) btnCerrar.style.display = 'block'; 
       footerAction.style.display = 'none'; 
       modal.style.display = 'flex';
   }
@@ -279,6 +275,7 @@ window.activarPrueba = async function() {
   
   try {
     const serverTime = await obtenerHoraServidor(user.uid);
+    // 24 horas exactas = 1 día de prueba
     const unDiaMilisegundos = 24 * 60 * 60 * 1000;
     
     await set(ref(db, `negocios/${user.uid}/licencia`), {
@@ -294,11 +291,12 @@ window.activarPrueba = async function() {
         text: 'Tu día de prueba ha comenzado. Prepárate para conocer el sistema.',
         confirmButtonColor: '#10b981'
       }).then(() => {
-        // CUANDO LE DAN OK A LA ALERTA, DISPARAMOS EL RECORRIDO:
-        window.iniciarTour();
+        // Ejecutamos el tour apenas cierra la alerta de éxito
+        if(window.iniciarTour) window.iniciarTour();
       });
     } else {
-      alert('Tu día de prueba ha comenzado. Registra tus productos y haz tu primera venta.');
+      alert('Tu día de prueba ha comenzado.');
+      if(window.iniciarTour) window.iniciarTour();
     }
   } catch (err) {
     if (window.Swal) Swal.fire({ icon: 'error', title: 'Error', text: `Error activando prueba: ${err.message}`, confirmButtonColor: '#0ea5e9' });
@@ -896,17 +894,17 @@ window.procesarCobro = async function() {
       await update(ref(db), updates);
       await set(push(ref(db, `negocios/${currentUID}/historial`)), registroVenta);
     } catch (error) { 
-      window.guardarVentaOffline(registroVenta, carrito);
+      guardarVentaOffline(registroVenta, carrito);
     }
   } else {
-    window.guardarVentaOffline(registroVenta, carrito);
+    guardarVentaOffline(registroVenta, carrito);
   }
 
   window.vaciarCarrito(); window.cerrarModalPago();
   document.getElementById('cuota-inicial').value = ''; document.getElementById('abono-plataforma').value = '';
 }
 
-window.guardarVentaOffline = function(venta, carritoActual) {
+function guardarVentaOffline(venta, carritoActual) {
   let cola = JSON.parse(localStorage.getItem('pos_ventas_offline') || '[]');
   cola.push({ venta, carritoActual });
   localStorage.setItem('pos_ventas_offline', JSON.stringify(cola));
@@ -981,6 +979,11 @@ window.cerrarSesion = function(e) {
 // RECORRIDO GUIADO PARA USUARIOS NUEVOS (ONBOARDING)
 // ==============================================================
 window.iniciarTour = function() {
+  if (!window.driver) {
+      console.warn("Driver.js no está cargado.");
+      return;
+  }
+  
   const driver = window.driver.js.driver;
   
   const tourObj = driver({
@@ -989,7 +992,7 @@ window.iniciarTour = function() {
     nextBtnText: 'Siguiente &rarr;',
     prevBtnText: '&larr; Anterior',
     progressText: 'Paso {{current}} de {{total}}',
-    allowClose: false, // Obliga al usuario a ver el mini-tutorial
+    allowClose: false, 
     steps: [
       { 
         popover: { 
