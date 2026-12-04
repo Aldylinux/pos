@@ -492,30 +492,67 @@
     };
 
 // ==========================================
-    // INSTALADOR PWA (POS PARA WINDOWS Y ANDROID)
+    // INSTALADOR PWA (AVISO AUTOMÁTICO CON SWEETALERT)
     // ==========================================
     let deferredPrompt;
     
     window.addEventListener('beforeinstallprompt', (e) => {
+      // Previene que Chrome muestre su mini-barra por defecto
       e.preventDefault();
+      // Guarda el evento para dispararlo luego
       deferredPrompt = e;
+      
+      // Muestra el botón en el menú de perfil por si acaso
+      const installBtn = document.getElementById('install-app-btn');
+      if(installBtn) installBtn.style.display = 'flex';
+
+      // Si no le ha dado "Más tarde" antes, le mostramos el popup a los 2 segundos
+      if (!localStorage.getItem('pos_ocultar_instalador')) {
+        setTimeout(() => {
+          if (window.Swal) {
+            Swal.fire({
+              icon: 'info',
+              title: '¡Instala Premium POS!',
+              text: 'Agrega nuestra app a tu PC o celular para un acceso súper rápido y a pantalla completa.',
+              showCancelButton: true,
+              confirmButtonText: '<i class="fas fa-download"></i> Instalar ahora',
+              cancelButtonText: 'Más tarde',
+              confirmButtonColor: '#0ea5e9',
+              cancelButtonColor: '#64748b'
+            }).then(async (result) => {
+              if (result.isConfirmed) {
+                // Si dice que sí, disparamos el instalador real de Chrome/Android
+                deferredPrompt.prompt();
+                const { outcome } = await deferredPrompt.userChoice;
+                if (outcome === 'accepted') {
+                  console.log('App instalada con éxito');
+                  if(installBtn) installBtn.style.display = 'none';
+                }
+                deferredPrompt = null;
+              } else {
+                // Si dice "Más tarde", lo guardamos para no molestar más en este dispositivo
+                localStorage.setItem('pos_ocultar_instalador', 'true');
+              }
+            });
+          }
+        }, 2000); // 2 segundos de retraso para que la página cargue tranquila
+      }
     });
 
     window.descargarApp = async function() {
-      // Cierra el menú desplegable del perfil si está abierto
       const profDrop = document.getElementById('profile-dropdown');
       if(profDrop) profDrop.classList.remove('active');
 
       if (deferredPrompt) {
-        // Muestra la ventanita nativa de Android o PC
         deferredPrompt.prompt();
         const { outcome } = await deferredPrompt.userChoice;
         if (outcome === 'accepted') {
           console.log('App instalada con éxito');
+          const installBtn = document.getElementById('install-app-btn');
+          if(installBtn) installBtn.style.display = 'none';
         }
         deferredPrompt = null;
       } else {
-        // Si ya está instalada o el navegador (Safari/iOS) lo bloquea
         if (window.Swal) {
           Swal.fire({
             icon: 'info',
