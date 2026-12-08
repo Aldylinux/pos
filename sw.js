@@ -1,4 +1,4 @@
-const CACHE_NAME = 'premium-pos-v33';
+const CACHE_NAME = 'premium-pos-v34';
 
 // Lista de todos los archivos del sistema que deben descargarse al instalar la app
 const urlsToCache = [
@@ -8,11 +8,11 @@ const urlsToCache = [
   './inventario',
   './historial',
   './panel',
-  './style.css?v=33.0',
-  './app.js?v=33.0',
-  './app_inventario.js?v=33.0',
-  './app_historial.js?v=33.0',
-  './app_panel.js?v=33.0',
+  './style.css?v=34.0',
+  './app.js?v=34.0',
+  './app_inventario.js?v=34.0',
+  './app_historial.js?v=34.0',
+  './app_panel.js?v=34.0',
   './logo.png'
 ];
 

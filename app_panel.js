@@ -23,7 +23,7 @@ onValue(connectedRef, (snap) => {
 let currentUID = null;
 let initialLoad = true;
 let historialGlobal = [];
-let movimientosCaja = []; // NUEVO ARRAY PARA INGRESOS/EGRESOS
+let movimientosCaja = [];
 let inventarioBase = {};
 let miGrafica = null; 
 
@@ -45,7 +45,7 @@ setPersistence(auth, browserLocalPersistence).then(() => {
 }).catch(console.error);
 
 // ==============================================================
-// CARGA DE DATOS PARA LA GRÁFICA Y FORMULARIOS
+// CARGA DE DATOS PRINCIPAL
 // ==============================================================
 function cargarDatosCompletos() {
   onValue(dbRef(db, `negocios/${currentUID}/perfil`), (snapshot) => {
@@ -99,33 +99,50 @@ function cargarDatosCompletos() {
   const movRef = dbRef(db, `negocios/${currentUID}/movimientos_caja`);
 
   Promise.all([ get(ventasRef), get(movRef) ]).then(() => {
-    // Escuchamos en tiempo real las ventas
     onValue(ventasRef, (snapshot) => {
       historialGlobal = [];
       if (snapshot.exists()) {
         const data = snapshot.val();
         for (const key in data) historialGlobal.push({ id: key, ...data[key] });
       }
-      procesarDashboard();
+      actualizarAmbasPestanas();
     });
 
-    // Escuchamos en tiempo real los egresos/ingresos
     onValue(movRef, (snapshot) => {
       movimientosCaja = [];
       if (snapshot.exists()) {
         const data = snapshot.val();
         for (const key in data) movimientosCaja.push({ id: key, ...data[key] });
       }
-      procesarDashboard();
+      actualizarAmbasPestanas();
     });
   });
 }
 
+function actualizarAmbasPestanas() {
+    procesarDashboard();
+    procesarTablaFlujoCaja();
+}
+
+// ==============================================================
+// LÓGICA DE FECHAS (AGREGADO "ESTA SEMANA" PARA GRÁFICA LIMPIA)
+// ==============================================================
 function obtenerLimitesDeFecha(filtro) {
     const ahora = new Date();
     let inicio, fin;
 
-    if (filtro === 'este_mes') {
+    if (filtro === 'esta_semana') {
+        const d = new Date(ahora);
+        const day = d.getDay();
+        const diff = d.getDate() - day + (day === 0 ? -6 : 1); // Ajusta al Lunes
+        inicio = new Date(d.setDate(diff));
+        inicio.setHours(0,0,0,0);
+        
+        fin = new Date(inicio);
+        fin.setDate(inicio.getDate() + 6); // Hasta el Domingo
+        fin.setHours(23,59,59,999);
+    }
+    else if (filtro === 'este_mes') {
         inicio = new Date(ahora.getFullYear(), ahora.getMonth(), 1);
         fin = new Date(ahora.getFullYear(), ahora.getMonth() + 1, 0, 23, 59, 59);
     } 
@@ -140,6 +157,9 @@ function obtenerLimitesDeFecha(filtro) {
     return { inicio, fin };
 }
 
+// ==============================================================
+// PESTAÑA 1: PROCESAR DASHBOARD (RESUMEN)
+// ==============================================================
 function procesarDashboard() {
   const selectFiltro = document.getElementById('filtro-periodo');
   if(!selectFiltro) return;
@@ -147,12 +167,12 @@ function procesarDashboard() {
   const { inicio, fin } = obtenerLimitesDeFecha(filtro);
   
   let ventasTotales = 0;
-  let gananciaNeta = 0; // Ganancia de ventas - Costos
+  let gananciaNeta = 0;
   let cuentasPorCobrar = 0; 
   let cantidadProductosVendidos = 0;
   const resumenPorFecha = {};
 
-  // 1. PROCESAR VENTAS
+  // 1. Sumar Ventas
   historialGlobal.forEach(venta => {
       if(!venta.fecha_filtro) return;
       const partesFecha = venta.fecha_filtro.split('-'); 
@@ -185,51 +205,15 @@ function procesarDashboard() {
       }
   });
 
-  // 2. PROCESAR MOVIMIENTOS EXTRAS (EGRESOS / INGRESOS)
-  const tbodyMovs = document.getElementById('tabla-movimientos');
-  if(tbodyMovs) tbodyMovs.innerHTML = '';
-  let hayMovimientosEnMes = false;
-
-  movimientosCaja.sort((a,b) => new Date(b.fecha) - new Date(a.fecha)).forEach(mov => {
+  // 2. Afectar Ganancia Neta con los movimientos del Dashboard
+  movimientosCaja.forEach(mov => {
       const fechaMovObj = new Date(mov.fecha);
       if (fechaMovObj >= inicio && fechaMovObj <= fin) {
-          hayMovimientosEnMes = true;
-
-          // Afectamos la ganancia neta directamente
-          if(mov.tipo === 'egreso') {
-              gananciaNeta -= mov.valor;
-          } else if(mov.tipo === 'ingreso') {
-              gananciaNeta += mov.valor;
-          }
-
-          // Pintar la tabla
-          if(tbodyMovs) {
-              const tr = document.createElement('tr');
-              const fechaLegible = new Date(mov.fecha).toLocaleString('es-CO', { dateStyle: 'short', timeStyle: 'short' });
-              const badgeClass = mov.tipo === 'egreso' ? 'egreso' : 'ingreso';
-              const badgeText = mov.tipo === 'egreso' ? 'Egreso' : 'Ingreso';
-              const signo = mov.tipo === 'egreso' ? '-' : '+';
-              const color = mov.tipo === 'egreso' ? '#dc2626' : '#16a34a';
-
-              tr.innerHTML = `
-                <td>${fechaLegible}</td>
-                <td><span class="badge-mov ${badgeClass}">${badgeText}</span></td>
-                <td>${mov.concepto}</td>
-                <td style="text-align: right; color: ${color}; font-weight: bold;">${signo} ${formatearMoneda(mov.valor)}</td>
-                <td style="text-align: center;">
-                  <button onclick="eliminarMovimiento('${mov.id}')" style="background: none; border: none; color: #ef4444; cursor: pointer;" title="Eliminar"><i class="fas fa-trash-alt"></i></button>
-                </td>
-              `;
-              tbodyMovs.appendChild(tr);
-          }
+          if(mov.tipo === 'egreso') gananciaNeta -= mov.valor;
+          else if(mov.tipo === 'ingreso') gananciaNeta += mov.valor;
       }
   });
 
-  if(!hayMovimientosEnMes && tbodyMovs) {
-      tbodyMovs.innerHTML = `<tr><td colspan="5" style="text-align: center; padding: 20px; color: var(--text-muted);">No hay movimientos registrados en este periodo.</td></tr>`;
-  }
-
-  // 3. ACTUALIZAR PANTALLA
   document.getElementById('dash-ventas').textContent = formatearMoneda(ventasTotales);
   document.getElementById('dash-ganancia').textContent = formatearMoneda(gananciaNeta);
   document.getElementById('dash-creditos').textContent = formatearMoneda(cuentasPorCobrar);
@@ -238,8 +222,60 @@ function procesarDashboard() {
   actualizarGrafica(resumenPorFecha, filtro);
 }
 
+// ==============================================================
+// PESTAÑA 2: PROCESAR TABLA DE FLUJO DE CAJA (SEPARADA)
+// ==============================================================
+function procesarTablaFlujoCaja() {
+  const selectFiltroCaja = document.getElementById('filtro-caja-periodo');
+  if(!selectFiltroCaja) return;
+  const filtro = selectFiltroCaja.value;
+  const { inicio, fin } = obtenerLimitesDeFecha(filtro);
+
+  const tbodyMovs = document.getElementById('tabla-movimientos');
+  if(!tbodyMovs) return;
+  
+  tbodyMovs.innerHTML = '';
+  let hayMovimientosEnMes = false;
+
+  movimientosCaja.sort((a,b) => new Date(b.fecha) - new Date(a.fecha)).forEach(mov => {
+      const fechaMovObj = new Date(mov.fecha);
+      
+      // Filtrar la tabla según el filtro exclusivo de la pestaña "Flujo de Caja"
+      if (fechaMovObj >= inicio && fechaMovObj <= fin) {
+          hayMovimientosEnMes = true;
+
+          const tr = document.createElement('tr');
+          const fechaLegible = new Date(mov.fecha).toLocaleString('es-CO', { dateStyle: 'short', timeStyle: 'short' });
+          const badgeClass = mov.tipo === 'egreso' ? 'egreso' : 'ingreso';
+          const badgeText = mov.tipo === 'egreso' ? 'Egreso' : 'Ingreso';
+          const signo = mov.tipo === 'egreso' ? '-' : '+';
+          const color = mov.tipo === 'egreso' ? '#dc2626' : '#16a34a';
+
+          tr.innerHTML = `
+            <td>${fechaLegible}</td>
+            <td><span class="badge-mov ${badgeClass}">${badgeText}</span></td>
+            <td>${mov.concepto}</td>
+            <td style="text-align: right; color: ${color}; font-weight: bold;">${signo} ${formatearMoneda(mov.valor)}</td>
+            <td style="text-align: center;">
+              <button onclick="eliminarMovimiento('${mov.id}')" style="background: none; border: none; color: #ef4444; cursor: pointer;" title="Eliminar"><i class="fas fa-trash-alt"></i></button>
+            </td>
+          `;
+          tbodyMovs.appendChild(tr);
+      }
+  });
+
+  if(!hayMovimientosEnMes) {
+      tbodyMovs.innerHTML = `<tr><td colspan="5" style="text-align: center; padding: 20px; color: var(--text-muted);">No hay movimientos registrados en este periodo.</td></tr>`;
+  }
+}
+
+// Eventos de Filtro independientes
 const fPeriodo = document.getElementById('filtro-periodo');
 if(fPeriodo) fPeriodo.addEventListener('change', procesarDashboard);
+
+const fCaja = document.getElementById('filtro-caja-periodo');
+if(fCaja) fCaja.addEventListener('change', procesarTablaFlujoCaja);
+
 
 function actualizarGrafica(datosAgrupados, filtroTexto) {
     const canvas = document.getElementById('ventasChart');
@@ -347,7 +383,7 @@ if(formMov) {
 window.eliminarMovimiento = function(id) {
     Swal.fire({
       title: '¿Eliminar movimiento?',
-      text: "Esto afectará las ganancias del mes.",
+      text: "Esto afectará las ganancias del periodo.",
       icon: 'warning',
       showCancelButton: true,
       confirmButtonColor: '#ef4444',

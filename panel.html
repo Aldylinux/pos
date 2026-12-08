@@ -15,7 +15,7 @@
   
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   
-  <link rel="stylesheet" href="style.css?v=28.0">
+  <link rel="stylesheet" href="style.css?v=29.0">
 </head>
 <body>
 
@@ -67,12 +67,14 @@
 
     <main class="main-content" style="padding-right: 25px;">
       
-      <div class="panel-tabs">
+      <!-- 🟢 3 PESTAÑAS SEPARADAS Y ORDENADAS 🟢 -->
+      <div class="panel-tabs" style="display: flex; gap: 10px; overflow-x: auto;">
         <button class="tab-btn active" onclick="cambiarPestana('resumen')"><i class="fas fa-chart-line"></i> Resumen del Negocio</button>
+        <button class="tab-btn" onclick="cambiarPestana('caja')"><i class="fas fa-exchange-alt"></i> Flujo de Caja</button>
         <button class="tab-btn" onclick="cambiarPestana('ajustes')"><i class="fas fa-cog"></i> Ajustes y Perfil</button>
       </div>
 
-      <!-- ================= PESTAÑA: RESUMEN FINANCIERO ================= -->
+      <!-- ================= PESTAÑA 1: RESUMEN FINANCIERO ================= -->
       <div id="tab-resumen" class="tab-content active">
         <div class="top-bar" style="margin-bottom: 20px;">
           <div class="header-titles">
@@ -80,8 +82,10 @@
             <p>Métricas clave de tu operación</p>
           </div>
           <div class="filtro-mes">
+            <!-- SE AGREGÓ "ESTA SEMANA" PARA VER LA GRÁFICA LIMPIA -->
             <select id="filtro-periodo" class="search-box" style="padding: 10px; border-radius: 8px; border: 1px solid var(--border-color); background: var(--input-bg); color: var(--text-dark); cursor: pointer;">
-              <option value="este_mes">Mes Actual</option>
+              <option value="esta_semana">Esta Semana (Gráfica Limpia)</option>
+              <option value="este_mes" selected>Mes Actual</option>
               <option value="mes_anterior">Mes Anterior</option>
               <option value="este_año">Este Año</option>
             </select>
@@ -126,11 +130,38 @@
           </div>
         </div>
 
-        <!-- 🟢 SECCIÓN: FLUJO DE CAJA (INGRESOS / EGRESOS) 🟢 -->
-        <div class="flujo-caja-section" style="margin-top: 30px; background: var(--bg-panel); border: 1px solid var(--border-color); border-radius: 12px; padding: 25px;">
+        <div class="chart-container" style="margin-top: 30px;">
+          <div style="display: flex; justify-content: space-between; margin-bottom: 15px;">
+            <h3 style="color: var(--text-dark); font-size: 16px;">Tendencia de Ventas Diarias</h3>
+            <span style="font-size: 12px; color: var(--text-muted);"><i class="fas fa-info-circle"></i> Valores brutos en COP</span>
+          </div>
+          <div style="position: relative; height: 300px; width: 100%;">
+            <canvas id="ventasChart"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- ================= PESTAÑA 2: FLUJO DE CAJA (NUEVA PESTAÑA APARTADA) ================= -->
+      <div id="tab-caja" class="tab-content" style="display: none;">
+        <div class="top-bar" style="margin-bottom: 20px;">
+          <div class="header-titles">
+            <h2>Flujo de Caja</h2>
+            <p>Control detallado de ingresos extra y egresos operativos</p>
+          </div>
+          <div class="filtro-mes">
+            <select id="filtro-caja-periodo" class="search-box" style="padding: 10px; border-radius: 8px; border: 1px solid var(--border-color); background: var(--input-bg); color: var(--text-dark); cursor: pointer;">
+              <option value="esta_semana">Esta Semana (Vista Amplia)</option>
+              <option value="este_mes" selected>Mes Actual</option>
+              <option value="mes_anterior">Mes Anterior</option>
+              <option value="este_año">Este Año</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="flujo-caja-section" style="background: var(--bg-panel); border: 1px solid var(--border-color); border-radius: 12px; padding: 25px;">
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
             <div>
-              <h3 style="color: var(--text-dark); margin: 0; font-size: 18px;"><i class="fas fa-exchange-alt" style="color: #6366f1;"></i> Flujo de Caja Adicional</h3>
+              <h3 style="color: var(--text-dark); margin: 0; font-size: 18px;"><i class="fas fa-list" style="color: #6366f1;"></i> Historial de Movimientos</h3>
               <p style="font-size: 12px; color: var(--text-muted); margin: 5px 0 0 0;">Registra ingresos extra o gastos del local (refrigerios, servicios, etc.)</p>
             </div>
             <button class="btn-principal" onclick="abrirModalMovimiento()" style="padding: 10px 15px; font-size: 13px;"><i class="fas fa-plus"></i> Registrar Movimiento</button>
@@ -144,7 +175,7 @@
                   <th>Tipo</th>
                   <th>Concepto / Descripción</th>
                   <th style="text-align: right;">Valor</th>
-                  <th>Acciones</th>
+                  <th style="text-align: center;">Acciones</th>
                 </tr>
               </thead>
               <tbody id="tabla-movimientos">
@@ -155,19 +186,9 @@
             </table>
           </div>
         </div>
-
-        <div class="chart-container" style="margin-top: 30px;">
-          <div style="display: flex; justify-content: space-between; margin-bottom: 15px;">
-            <h3 style="color: var(--text-dark); font-size: 16px;">Tendencia de Ventas Diarias</h3>
-            <span style="font-size: 12px; color: var(--text-muted);"><i class="fas fa-info-circle"></i> Valores brutos en COP</span>
-          </div>
-          <div style="position: relative; height: 300px; width: 100%;">
-            <canvas id="ventasChart"></canvas>
-          </div>
-        </div>
       </div>
 
-      <!-- ================= PESTAÑA: AJUSTES DEL NEGOCIO ================= -->
+      <!-- ================= PESTAÑA 3: AJUSTES DEL NEGOCIO ================= -->
       <div id="tab-ajustes" class="tab-content" style="display: none;">
         <div class="top-bar" style="margin-bottom: 20px;">
           <div class="header-titles">
@@ -318,6 +339,7 @@
       else { badge.innerHTML = '<i class="fas fa-cloud-showers-heavy"></i> Sin conexión'; badge.style.background = '#fee2e2'; badge.style.color = '#dc2626'; }
     };
 
+    // FUNCIÓN PARA NAVEGAR ENTRE LAS 3 PESTAÑAS
     window.cambiarPestana = function(pestana) {
       document.querySelectorAll('.tab-content').forEach(el => el.style.display = 'none');
       document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
@@ -328,6 +350,6 @@
   </script>
 
   <!-- Asegúrate de subir la versión del JS -->
-  <script type="module" src="app_panel.js?v=28.0"></script>
+  <script type="module" src="app_panel.js?v=29.0"></script>
 </body>
 </html>
