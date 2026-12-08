@@ -1,6 +1,6 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
 import { getAuth, onAuthStateChanged, signOut, setPersistence, browserLocalPersistence } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
-import { getDatabase, ref as dbRef, onValue, set, get, update } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
+import { getDatabase, ref as dbRef, onValue, set, get, update, push, remove } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyAp6jTYjesCK55QFi-fk-T-f5ENBAbp5iY",
@@ -23,6 +23,7 @@ onValue(connectedRef, (snap) => {
 let currentUID = null;
 let initialLoad = true;
 let historialGlobal = [];
+let movimientosCaja = []; // NUEVO ARRAY PARA INGRESOS/EGRESOS
 let inventarioBase = {};
 let miGrafica = null; 
 
@@ -34,7 +35,6 @@ setPersistence(auth, browserLocalPersistence).then(() => {
       const correoUsuarioSpan = document.getElementById('global-correo-usuario');
       if(correoUsuarioSpan) correoUsuarioSpan.textContent = user.email;
       
-      // CARGAMOS DIRECTAMENTE, SIN PEDIR PIN
       cargarDatosCompletos();
       
     } else {
@@ -45,7 +45,7 @@ setPersistence(auth, browserLocalPersistence).then(() => {
 }).catch(console.error);
 
 // ==============================================================
-// CARGA DE DATOS PARA LA GRÁFICA Y EL FORMULARIO
+// CARGA DE DATOS PARA LA GRÁFICA Y FORMULARIOS
 // ==============================================================
 function cargarDatosCompletos() {
   onValue(dbRef(db, `negocios/${currentUID}/perfil`), (snapshot) => {
@@ -74,10 +74,7 @@ function cargarDatosCompletos() {
           if (sdLogo) sdLogo.src = perfil.logo;
           
           const preview = document.getElementById('ajustes-logo-preview');
-          if (preview) {
-              preview.src = perfil.logo;
-              preview.style.display = 'block';
-          }
+          if (preview) { preview.src = perfil.logo; preview.style.display = 'block'; }
           const logoIcon = document.getElementById('ajustes-logo-icon');
           if (logoIcon) logoIcon.style.display = 'none';
       }
@@ -97,13 +94,30 @@ function cargarDatosCompletos() {
       else inventarioBase = {};
   });
 
-  onValue(dbRef(db, `negocios/${currentUID}/historial`), (snapshot) => {
-    historialGlobal = [];
-    if (snapshot.exists()) {
-      const data = snapshot.val();
-      for (const key in data) historialGlobal.push({ id: key, ...data[key] });
-    }
-    procesarDashboard();
+  // CARGAMOS VENTAS E INGRESOS/EGRESOS AL MISMO TIEMPO
+  const ventasRef = dbRef(db, `negocios/${currentUID}/historial`);
+  const movRef = dbRef(db, `negocios/${currentUID}/movimientos_caja`);
+
+  Promise.all([ get(ventasRef), get(movRef) ]).then(() => {
+    // Escuchamos en tiempo real las ventas
+    onValue(ventasRef, (snapshot) => {
+      historialGlobal = [];
+      if (snapshot.exists()) {
+        const data = snapshot.val();
+        for (const key in data) historialGlobal.push({ id: key, ...data[key] });
+      }
+      procesarDashboard();
+    });
+
+    // Escuchamos en tiempo real los egresos/ingresos
+    onValue(movRef, (snapshot) => {
+      movimientosCaja = [];
+      if (snapshot.exists()) {
+        const data = snapshot.val();
+        for (const key in data) movimientosCaja.push({ id: key, ...data[key] });
+      }
+      procesarDashboard();
+    });
   });
 }
 
@@ -133,11 +147,12 @@ function procesarDashboard() {
   const { inicio, fin } = obtenerLimitesDeFecha(filtro);
   
   let ventasTotales = 0;
-  let gananciaNeta = 0;
+  let gananciaNeta = 0; // Ganancia de ventas - Costos
   let cuentasPorCobrar = 0; 
   let cantidadProductosVendidos = 0;
   const resumenPorFecha = {};
 
+  // 1. PROCESAR VENTAS
   historialGlobal.forEach(venta => {
       if(!venta.fecha_filtro) return;
       const partesFecha = venta.fecha_filtro.split('-'); 
@@ -170,17 +185,55 @@ function procesarDashboard() {
       }
   });
 
-  const ventasElem = document.getElementById('dash-ventas');
-  if (ventasElem) ventasElem.textContent = formatearMoneda(ventasTotales);
-  
-  const gananciaElem = document.getElementById('dash-ganancia');
-  if (gananciaElem) gananciaElem.textContent = formatearMoneda(gananciaNeta);
-  
-  const creditosElem = document.getElementById('dash-creditos');
-  if (creditosElem) creditosElem.textContent = formatearMoneda(cuentasPorCobrar);
-  
-  const cantProdsElem = document.getElementById('dash-cant-prods');
-  if (cantProdsElem) cantProdsElem.textContent = cantidadProductosVendidos;
+  // 2. PROCESAR MOVIMIENTOS EXTRAS (EGRESOS / INGRESOS)
+  const tbodyMovs = document.getElementById('tabla-movimientos');
+  if(tbodyMovs) tbodyMovs.innerHTML = '';
+  let hayMovimientosEnMes = false;
+
+  movimientosCaja.sort((a,b) => new Date(b.fecha) - new Date(a.fecha)).forEach(mov => {
+      const fechaMovObj = new Date(mov.fecha);
+      if (fechaMovObj >= inicio && fechaMovObj <= fin) {
+          hayMovimientosEnMes = true;
+
+          // Afectamos la ganancia neta directamente
+          if(mov.tipo === 'egreso') {
+              gananciaNeta -= mov.valor;
+          } else if(mov.tipo === 'ingreso') {
+              gananciaNeta += mov.valor;
+          }
+
+          // Pintar la tabla
+          if(tbodyMovs) {
+              const tr = document.createElement('tr');
+              const fechaLegible = new Date(mov.fecha).toLocaleString('es-CO', { dateStyle: 'short', timeStyle: 'short' });
+              const badgeClass = mov.tipo === 'egreso' ? 'egreso' : 'ingreso';
+              const badgeText = mov.tipo === 'egreso' ? 'Egreso' : 'Ingreso';
+              const signo = mov.tipo === 'egreso' ? '-' : '+';
+              const color = mov.tipo === 'egreso' ? '#dc2626' : '#16a34a';
+
+              tr.innerHTML = `
+                <td>${fechaLegible}</td>
+                <td><span class="badge-mov ${badgeClass}">${badgeText}</span></td>
+                <td>${mov.concepto}</td>
+                <td style="text-align: right; color: ${color}; font-weight: bold;">${signo} ${formatearMoneda(mov.valor)}</td>
+                <td style="text-align: center;">
+                  <button onclick="eliminarMovimiento('${mov.id}')" style="background: none; border: none; color: #ef4444; cursor: pointer;" title="Eliminar"><i class="fas fa-trash-alt"></i></button>
+                </td>
+              `;
+              tbodyMovs.appendChild(tr);
+          }
+      }
+  });
+
+  if(!hayMovimientosEnMes && tbodyMovs) {
+      tbodyMovs.innerHTML = `<tr><td colspan="5" style="text-align: center; padding: 20px; color: var(--text-muted);">No hay movimientos registrados en este periodo.</td></tr>`;
+  }
+
+  // 3. ACTUALIZAR PANTALLA
+  document.getElementById('dash-ventas').textContent = formatearMoneda(ventasTotales);
+  document.getElementById('dash-ganancia').textContent = formatearMoneda(gananciaNeta);
+  document.getElementById('dash-creditos').textContent = formatearMoneda(cuentasPorCobrar);
+  document.getElementById('dash-cant-prods').textContent = cantidadProductosVendidos;
 
   actualizarGrafica(resumenPorFecha, filtro);
 }
@@ -236,6 +289,84 @@ function formatearMoneda(valor) {
 }
 
 // ==============================================================
+// LÓGICA DE REGISTRO DE MOVIMIENTOS (INGRESOS/EGRESOS)
+// ==============================================================
+window.abrirModalMovimiento = function() {
+    document.getElementById('form-movimiento').reset();
+    document.getElementById('modal-movimiento').style.display = 'flex';
+}
+window.cerrarModalMovimiento = function() {
+    document.getElementById('modal-movimiento').style.display = 'none';
+}
+
+const inputValorMov = document.getElementById('mov-valor');
+if (inputValorMov) {
+    inputValorMov.addEventListener('input', function() {
+        let val = this.value.replace(/\D/g, ''); 
+        if(val) this.value = new Intl.NumberFormat('es-CO').format(val);
+    });
+}
+
+const formMov = document.getElementById('form-movimiento');
+if(formMov) {
+    formMov.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        
+        if (!navigator.onLine) {
+            Swal.fire({ icon: 'error', title: 'Sin internet', text: 'No puedes guardar movimientos de caja sin conexión.', confirmButtonColor: '#e53935' });
+            return;
+        }
+
+        const btn = document.getElementById('btn-guardar-mov');
+        btn.textContent = "Guardando..."; btn.disabled = true;
+
+        try {
+            const tipo = document.querySelector('input[name="mov_tipo"]:checked').value;
+            const concepto = document.getElementById('mov-concepto').value;
+            const valor = Number(document.getElementById('mov-valor').value.replace(/\D/g, ''));
+            const fechaActual = new Date().toISOString();
+
+            const nuevoMovimiento = {
+                tipo: tipo,
+                concepto: concepto,
+                valor: valor,
+                fecha: fechaActual
+            };
+
+            await set(push(dbRef(db, `negocios/${currentUID}/movimientos_caja`)), nuevoMovimiento);
+            cerrarModalMovimiento();
+            Swal.fire({ icon: 'success', title: 'Movimiento Registrado', showConfirmButton: false, timer: 1500 });
+        } catch(error) {
+            Swal.fire({ icon: 'error', title: 'Error', text: 'No se pudo guardar el movimiento.', confirmButtonColor: '#ef4444' });
+        } finally {
+            btn.textContent = "Guardar"; btn.disabled = false;
+        }
+    });
+}
+
+window.eliminarMovimiento = function(id) {
+    Swal.fire({
+      title: '¿Eliminar movimiento?',
+      text: "Esto afectará las ganancias del mes.",
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: '#ef4444',
+      cancelButtonColor: '#64748b',
+      confirmButtonText: 'Sí, eliminar',
+      cancelButtonText: 'Cancelar'
+    }).then(async (result) => {
+      if (result.isConfirmed) {
+         try {
+             await remove(dbRef(db, `negocios/${currentUID}/movimientos_caja/${id}`));
+             Swal.fire({ icon: 'success', title: 'Eliminado', showConfirmButton: false, timer: 1200 });
+         } catch(e) {
+             Swal.fire({ icon: 'error', title: 'Error al eliminar' });
+         }
+      }
+    });
+}
+
+// ==============================================================
 // FORMULARIO DE AJUSTES DEL NEGOCIO
 // ==============================================================
 const logoFile = document.getElementById('ajustes-logo-file');
@@ -246,11 +377,7 @@ if(logoFile) {
         const reader = new FileReader();
         reader.onload = function(event) {
           const preview = document.getElementById('ajustes-logo-preview');
-          if (preview) {
-              preview.src = event.target.result;
-              preview.style.display = 'block';
-              preview.dataset.nuevo = "true"; 
-          }
+          if (preview) { preview.src = event.target.result; preview.style.display = 'block'; preview.dataset.nuevo = "true"; }
           const icon = document.getElementById('ajustes-logo-icon');
           if (icon) icon.style.display = 'none';
         }
@@ -264,20 +391,16 @@ if(formAjustes) {
     formAjustes.addEventListener('submit', async (e) => {
         e.preventDefault();
         if (!navigator.onLine) {
-            if (window.Swal) Swal.fire({ icon: 'error', title: 'Sin conexión', text: 'No puedes guardar los ajustes sin internet.', confirmButtonColor: '#e53935' });
-            else alert('No puedes guardar los ajustes sin internet.');
+            Swal.fire({ icon: 'error', title: 'Sin conexión', text: 'No puedes guardar los ajustes sin internet.', confirmButtonColor: '#e53935' });
             return;
         }
 
         const btn = document.getElementById('btn-guardar-ajustes');
-        btn.innerHTML = `<i class="fas fa-spinner fa-spin"></i> Guardando...`;
-        btn.disabled = true;
+        btn.innerHTML = `<i class="fas fa-spinner fa-spin"></i> Guardando...`; btn.disabled = true;
 
         try {
             let logoFinal = document.getElementById('ajustes-logo-preview').src;
-            if (logoFinal.includes(window.location.origin) && !document.getElementById('ajustes-logo-preview').dataset.nuevo) {
-                logoFinal = "";
-            }
+            if (logoFinal.includes(window.location.origin) && !document.getElementById('ajustes-logo-preview').dataset.nuevo) logoFinal = "";
 
             const perfilUpdates = {
                 nombre_comercial: document.getElementById('ajustes-nombre').value,
@@ -286,10 +409,7 @@ if(formAjustes) {
                 telefono: document.getElementById('ajustes-telefono').value,
                 direccion: document.getElementById('ajustes-direccion').value
             };
-
-            if (logoFinal && logoFinal.startsWith('data:image')) {
-                perfilUpdates.logo = logoFinal;
-            }
+            if (logoFinal && logoFinal.startsWith('data:image')) perfilUpdates.logo = logoFinal;
 
             const legalUpdates = {
                 prefijo_documento: document.getElementById('ajustes-prefijo').value,
@@ -298,41 +418,17 @@ if(formAjustes) {
 
             await update(dbRef(db, `negocios/${currentUID}/perfil`), perfilUpdates);
             await update(dbRef(db, `negocios/${currentUID}/configuracion_legal`), legalUpdates);
-
-            if (window.Swal) Swal.fire({ icon: 'success', title: 'Ajustes Guardados', text: 'La configuración de tu negocio ha sido actualizada.', confirmButtonColor: '#10b981' });
-            else alert('La configuración de tu negocio ha sido actualizada.');
+            Swal.fire({ icon: 'success', title: 'Ajustes Guardados', confirmButtonColor: '#10b981' });
 
         } catch (error) {
-            console.error(error);
-            if (window.Swal) Swal.fire({ icon: 'error', title: 'Error', text: 'No se pudieron guardar los ajustes.', confirmButtonColor: '#e53935' });
-            else alert('No se pudieron guardar los ajustes.');
+            Swal.fire({ icon: 'error', title: 'Error', text: 'No se pudieron guardar los ajustes.', confirmButtonColor: '#e53935' });
         } finally {
-            btn.innerHTML = `<i class="fas fa-save"></i> Guardar Cambios`;
-            btn.disabled = false;
+            btn.innerHTML = `<i class="fas fa-save"></i> Guardar Cambios`; btn.disabled = false;
         }
     });
 }
 
 window.cerrarSesion = function(e) { 
   if(e) e.preventDefault(); 
-  if (window.Swal) {
-      Swal.fire({
-        title: '¿Cerrar sesión?',
-        text: "Tendrás que volver a ingresar tus credenciales.",
-        icon: 'question',
-        showCancelButton: true,
-        confirmButtonColor: '#ef4444',
-        cancelButtonColor: '#64748b',
-        confirmButtonText: 'Sí, salir',
-        cancelButtonText: 'Cancelar'
-      }).then((result) => {
-        if (result.isConfirmed) {
-          signOut(auth).then(() => window.location.replace('/'));
-        }
-      });
-  } else {
-      if (confirm('¿Seguro que deseas cerrar sesión?')) {
-          signOut(auth).then(() => window.location.replace('/'));
-      }
-  }
+  Swal.fire({ title: '¿Cerrar sesión?', icon: 'question', showCancelButton: true, confirmButtonColor: '#ef4444', cancelButtonColor: '#64748b', confirmButtonText: 'Sí, salir' }).then((result) => { if (result.isConfirmed) signOut(auth).then(() => window.location.replace('/')); });
 }

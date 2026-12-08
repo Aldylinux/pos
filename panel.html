@@ -13,11 +13,9 @@
   <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
   
-  <!-- Librería para la gráfica financiera -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   
-  <!-- Actualiza la versión a 26.0 -->
-  <link rel="stylesheet" href="style.css?v=27">
+  <link rel="stylesheet" href="style.css?v=28.0">
 </head>
 <body>
 
@@ -25,7 +23,6 @@
   <header class="global-header">
     <div class="header-brand" id="global-nombre-negocio">Cargando...</div>
     <div class="header-actions">
-      <!-- Botón de Sincronización -->
       <div class="sync-btn-group" onclick="event.stopPropagation(); window.toggleDropdown('sync-dropdown')">
         <span class="sync-badge" id="red-status"><i class="fas fa-wifi"></i> Disponible</span>
         <i class="fas fa-sync-alt sync-icon"></i>
@@ -35,7 +32,6 @@
         </div>
       </div>
       
-      <!-- Botón de Perfil -->
       <div class="profile-btn" onclick="event.stopPropagation(); window.toggleDropdown('profile-dropdown')">
         <img src="logo.png" id="header-logo-img" onerror="this.outerHTML='<i class=\\'fas fa-store\\' style=\\'color:var(--text-muted);font-size:16px;\\'></i>'">
         <div class="profile-dropdown" id="profile-dropdown" onclick="event.stopPropagation()">
@@ -55,7 +51,6 @@
 
   <div class="app-container">
     
-    <!-- Menú lateral -->
     <aside class="sidebar">
       <div class="logo-pos">
         <img src="logo.png" id="sidebar-logo-img" class="sidebar-logo" onerror="this.outerHTML='<i class=\'fas fa-store\'></i>'">
@@ -70,7 +65,6 @@
       </div>
     </aside>
 
-    <!-- Contenido Principal -->
     <main class="main-content" style="padding-right: 25px;">
       
       <div class="panel-tabs">
@@ -107,9 +101,9 @@
           <div class="dash-card">
             <div class="dash-icon" style="color: #0ea5e9; background: #e0f2fe;"><i class="fas fa-chart-bar"></i></div>
             <div class="dash-info">
-              <h4>Ganancia Estimada</h4>
+              <h4>Ganancia Neta</h4>
               <h2 id="dash-ganancia">$0</h2>
-              <span class="trend normal">Ventas menos Costos</span>
+              <span class="trend normal">Tras costos y egresos</span>
             </div>
           </div>
 
@@ -132,7 +126,37 @@
           </div>
         </div>
 
-        <div class="chart-container">
+        <!-- 🟢 SECCIÓN: FLUJO DE CAJA (INGRESOS / EGRESOS) 🟢 -->
+        <div class="flujo-caja-section" style="margin-top: 30px; background: var(--bg-panel); border: 1px solid var(--border-color); border-radius: 12px; padding: 25px;">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+            <div>
+              <h3 style="color: var(--text-dark); margin: 0; font-size: 18px;"><i class="fas fa-exchange-alt" style="color: #6366f1;"></i> Flujo de Caja Adicional</h3>
+              <p style="font-size: 12px; color: var(--text-muted); margin: 5px 0 0 0;">Registra ingresos extra o gastos del local (refrigerios, servicios, etc.)</p>
+            </div>
+            <button class="btn-principal" onclick="abrirModalMovimiento()" style="padding: 10px 15px; font-size: 13px;"><i class="fas fa-plus"></i> Registrar Movimiento</button>
+          </div>
+
+          <div class="table-responsive">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Fecha</th>
+                  <th>Tipo</th>
+                  <th>Concepto / Descripción</th>
+                  <th style="text-align: right;">Valor</th>
+                  <th>Acciones</th>
+                </tr>
+              </thead>
+              <tbody id="tabla-movimientos">
+                <tr>
+                  <td colspan="5" style="text-align: center; padding: 20px; color: var(--text-muted);">No hay movimientos registrados en este periodo.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="chart-container" style="margin-top: 30px;">
           <div style="display: flex; justify-content: space-between; margin-bottom: 15px;">
             <h3 style="color: var(--text-dark); font-size: 16px;">Tendencia de Ventas Diarias</h3>
             <span style="font-size: 12px; color: var(--text-muted);"><i class="fas fa-info-circle"></i> Valores brutos en COP</span>
@@ -218,6 +242,46 @@
     </main>
   </div>
 
+  <!-- 🟢 MODAL: REGISTRAR MOVIMIENTO (INGRESO/EGRESO) 🟢 -->
+  <div class="modal-overlay" id="modal-movimiento" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); justify-content: center; align-items: center; z-index: 2000;">
+    <div class="modal" style="background: var(--bg-panel); padding: 30px; border-radius: 12px; width: 100%; max-width: 450px; box-shadow: 0 20px 40px rgba(0,0,0,0.2);">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+        <h3 style="color: var(--text-dark); margin: 0; font-size: 18px;"><i class="fas fa-hand-holding-usd" style="color: #10b981;"></i> Registrar Movimiento</h3>
+        <button type="button" onclick="cerrarModalMovimiento()" style="background: none; border: none; font-size: 24px; color: var(--text-muted); cursor: pointer;">&times;</button>
+      </div>
+      
+      <form id="form-movimiento">
+        <input type="hidden" id="mov-id">
+        <div class="form-group" style="margin-bottom: 15px;">
+          <label style="font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 5px;">Tipo de Movimiento</label>
+          <div style="display: flex; gap: 10px;">
+            <label style="flex: 1; padding: 10px; border: 1px solid var(--border-color); border-radius: 8px; text-align: center; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px;">
+              <input type="radio" name="mov_tipo" value="egreso" checked style="width: auto;"> <span style="color: #ef4444; font-weight: bold;">Salida (Egreso)</span>
+            </label>
+            <label style="flex: 1; padding: 10px; border: 1px solid var(--border-color); border-radius: 8px; text-align: center; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px;">
+              <input type="radio" name="mov_tipo" value="ingreso" style="width: auto;"> <span style="color: #10b981; font-weight: bold;">Entrada (Ingreso)</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="form-group" style="margin-bottom: 15px;">
+          <label style="font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 5px;">Concepto / Descripción <span style="color: #ef4444;">*</span></label>
+          <input type="text" id="mov-concepto" class="modal-input" placeholder="Ej: Pago de internet, Venta de estuche viejo..." required>
+        </div>
+
+        <div class="form-group" style="margin-bottom: 25px;">
+          <label style="font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 5px;">Valor en Dinero ($) <span style="color: #ef4444;">*</span></label>
+          <input type="text" id="mov-valor" class="modal-input" placeholder="0" required style="font-size: 18px; font-weight: bold;">
+        </div>
+
+        <div style="display: flex; justify-content: flex-end; gap: 10px;">
+          <button type="button" onclick="cerrarModalMovimiento()" class="btn-secundario" style="padding: 10px 20px;">Cancelar</button>
+          <button type="submit" id="btn-guardar-mov" class="btn-principal" style="padding: 10px 20px;">Guardar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <script>
     const savedTheme = localStorage.getItem('theme') || 'light';
     document.documentElement.setAttribute('data-theme', savedTheme);
@@ -263,7 +327,7 @@
     }
   </script>
 
-  <!-- Asegúrate de cambiar la versión a v26.0 aquí también -->
-  <script type="module" src="app_panel.js?v=27"></script>
+  <!-- Asegúrate de subir la versión del JS -->
+  <script type="module" src="app_panel.js?v=28.0"></script>
 </body>
 </html>

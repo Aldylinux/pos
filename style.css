@@ -333,3 +333,8 @@ select.cat-btn option { background: var(--bg-panel); color: var(--text-dark); fo
 @media (max-width: 450px) {
   .dashboard-grid { grid-template-columns: 1fr; }
 }
+
+/* Estilos para badges de Ingreso/Egreso */
+.badge-mov { padding: 4px 8px; border-radius: 6px; font-size: 11px; font-weight: bold; text-transform: uppercase; display: inline-block; }
+.badge-mov.ingreso { background: #dcfce7; color: #16a34a; border: 1px solid #bbf7d0; }
+.badge-mov.egreso { background: #fee2e2; color: #dc2626; border: 1px solid #fecaca; }
