@@ -12,10 +12,9 @@
   <link rel="manifest" href="manifest.json">
   <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-  
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   
-  <link rel="stylesheet" href="style.css?v=29.0">
+  <link rel="stylesheet" href="style.css?v=35.0">
 </head>
 <body>
 
@@ -40,6 +39,9 @@
             <div class="profile-email">
               <span id="global-correo-usuario">correo@ejemplo.com</span>
             </div>
+          </div>
+          <div class="profile-action-btn" onclick="window.descargarApp()" style="color: #0284c7;">
+            <span><i class="fas fa-download" style="margin-right: 10px;"></i> Instalar App (PC/Móvil)</span>
           </div>
           <div class="profile-action-btn" onclick="window.cerrarSesion(event)">
             <span><i class="fas fa-sign-out-alt" style="margin-right: 10px;"></i> Salir</span>
@@ -67,11 +69,11 @@
 
     <main class="main-content" style="padding-right: 25px;">
       
-      <!-- 🟢 3 PESTAÑAS SEPARADAS Y ORDENADAS 🟢 -->
-      <div class="panel-tabs" style="display: flex; gap: 10px; overflow-x: auto;">
-        <button class="tab-btn active" onclick="cambiarPestana('resumen')"><i class="fas fa-chart-line"></i> Resumen del Negocio</button>
-        <button class="tab-btn" onclick="cambiarPestana('caja')"><i class="fas fa-exchange-alt"></i> Flujo de Caja</button>
-        <button class="tab-btn" onclick="cambiarPestana('ajustes')"><i class="fas fa-cog"></i> Ajustes y Perfil</button>
+      <!-- 3 PESTAÑAS CORREGIDAS (NO SE RECORTAN) -->
+      <div class="panel-tabs">
+        <button class="tab-btn active" onclick="cambiarPestana('resumen', this)"><i class="fas fa-chart-line"></i> Resumen del Negocio</button>
+        <button class="tab-btn" onclick="cambiarPestana('caja', this)"><i class="fas fa-exchange-alt"></i> Flujo de Caja</button>
+        <button class="tab-btn" onclick="cambiarPestana('ajustes', this)"><i class="fas fa-cog"></i> Ajustes y Perfil</button>
       </div>
 
       <!-- ================= PESTAÑA 1: RESUMEN FINANCIERO ================= -->
@@ -82,7 +84,6 @@
             <p>Métricas clave de tu operación</p>
           </div>
           <div class="filtro-mes">
-            <!-- SE AGREGÓ "ESTA SEMANA" PARA VER LA GRÁFICA LIMPIA -->
             <select id="filtro-periodo" class="search-box" style="padding: 10px; border-radius: 8px; border: 1px solid var(--border-color); background: var(--input-bg); color: var(--text-dark); cursor: pointer;">
               <option value="esta_semana">Esta Semana (Gráfica Limpia)</option>
               <option value="este_mes" selected>Mes Actual</option>
@@ -92,13 +93,15 @@
           </div>
         </div>
 
+        <!-- 8 TARJETAS (2 FILAS DE 4) -->
         <div class="dashboard-grid">
+          <!-- FILA 1 -->
           <div class="dash-card">
             <div class="dash-icon"><i class="fas fa-wallet"></i></div>
             <div class="dash-info">
               <h4>Ventas Totales</h4>
               <h2 id="dash-ventas">$0</h2>
-              <span class="trend up"><i class="fas fa-arrow-up"></i> Ingresos brutos</span>
+              <span class="trend up"><i class="fas fa-arrow-up"></i> Ingresos brutos POS</span>
             </div>
           </div>
           
@@ -107,7 +110,7 @@
             <div class="dash-info">
               <h4>Ganancia Neta</h4>
               <h2 id="dash-ganancia">$0</h2>
-              <span class="trend normal">Tras costos y egresos</span>
+              <span class="trend normal">Tras costos y flujo de caja</span>
             </div>
           </div>
 
@@ -128,6 +131,43 @@
               <span class="trend normal">Unidades despachadas</span>
             </div>
           </div>
+
+          <!-- FILA 2 (NUEVAS MÉTRICAS INTERACTIVAS) -->
+          <div class="dash-card clickable" onclick="abrirModalDetalleVentas()" title="Clic para ver el detalle de productos vendidos y su ganancia">
+            <div class="dash-icon" style="color: #059669; background: #d1fae5;"><i class="fas fa-coins"></i></div>
+            <div class="dash-info">
+              <h4>Ganancia en Ventas</h4>
+              <h2 id="dash-ganancia-ventas">$0</h2>
+              <span class="card-click-hint">Solo ventas POS · Ver detalle <i class="fas fa-arrow-right"></i></span>
+            </div>
+          </div>
+
+          <div class="dash-card clickable" onclick="abrirModalFiados()" title="Clic para gestionar clientes fiados y registrar abonos">
+            <div class="dash-icon" style="color: #ea580c; background: #ffedd5;"><i class="fas fa-user-clock"></i></div>
+            <div class="dash-info">
+              <h4>Fiados por Cobrar</h4>
+              <h2 id="dash-fiados">$0</h2>
+              <span class="card-click-hint"><span id="dash-fiados-count">0 pendientes</span> · Gestionar <i class="fas fa-arrow-right"></i></span>
+            </div>
+          </div>
+
+          <div class="dash-card">
+            <div class="dash-icon" style="color: #7c3aed; background: #ede9fe;"><i class="fas fa-warehouse"></i></div>
+            <div class="dash-info">
+              <h4>Capital en Inventario</h4>
+              <h2 id="dash-valor-inventario">$0</h2>
+              <span class="trend normal" id="dash-valor-venta-inv">Venta est.: $0</span>
+            </div>
+          </div>
+
+          <div class="dash-card clickable" onclick="abrirModalStockBajo()" title="Clic para ver los productos con pocas unidades">
+            <div class="dash-icon" style="color: #dc2626; background: #fee2e2;"><i class="fas fa-exclamation-triangle"></i></div>
+            <div class="dash-info">
+              <h4>Alertas de Stock</h4>
+              <h2 id="dash-stock-bajo">0</h2>
+              <span class="card-click-hint">Stock ≤ 5 un. · Ver lista <i class="fas fa-arrow-right"></i></span>
+            </div>
+          </div>
         </div>
 
         <div class="chart-container" style="margin-top: 30px;">
@@ -141,7 +181,7 @@
         </div>
       </div>
 
-      <!-- ================= PESTAÑA 2: FLUJO DE CAJA (NUEVA PESTAÑA APARTADA) ================= -->
+      <!-- ================= PESTAÑA 2: FLUJO DE CAJA ================= -->
       <div id="tab-caja" class="tab-content" style="display: none;">
         <div class="top-bar" style="margin-bottom: 20px;">
           <div class="header-titles">
@@ -159,12 +199,30 @@
         </div>
 
         <div class="flujo-caja-section" style="background: var(--bg-panel); border: 1px solid var(--border-color); border-radius: 12px; padding: 25px;">
-          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+          <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 15px; margin-bottom: 20px;">
             <div>
               <h3 style="color: var(--text-dark); margin: 0; font-size: 18px;"><i class="fas fa-list" style="color: #6366f1;"></i> Historial de Movimientos</h3>
               <p style="font-size: 12px; color: var(--text-muted); margin: 5px 0 0 0;">Registra ingresos extra o gastos del local (refrigerios, servicios, etc.)</p>
             </div>
             <button class="btn-principal" onclick="abrirModalMovimiento()" style="padding: 10px 15px; font-size: 13px;"><i class="fas fa-plus"></i> Registrar Movimiento</button>
+          </div>
+
+          <!-- TOTAL INGRESOS Y TOTAL EGRESOS DINÁMICOS -->
+          <div class="caja-totales-grid">
+            <div class="caja-total-card ingresos">
+              <div>
+                <span class="label">Total Ingresos (Periodo)</span>
+                <strong class="monto" id="caja-total-ingresos" style="color: #16a34a;">$0</strong>
+              </div>
+              <i class="fas fa-arrow-circle-up" style="font-size: 28px; color: #16a34a; opacity: 0.85;"></i>
+            </div>
+            <div class="caja-total-card egresos">
+              <div>
+                <span class="label">Total Egresos (Periodo)</span>
+                <strong class="monto" id="caja-total-egresos" style="color: #dc2626;">$0</strong>
+              </div>
+              <i class="fas fa-arrow-circle-down" style="font-size: 28px; color: #dc2626; opacity: 0.85;"></i>
+            </div>
           </div>
 
           <div class="table-responsive">
@@ -263,7 +321,7 @@
     </main>
   </div>
 
-  <!-- 🟢 MODAL: REGISTRAR MOVIMIENTO (INGRESO/EGRESO) 🟢 -->
+  <!-- MODAL 1: REGISTRAR MOVIMIENTO (INGRESO/EGRESO) -->
   <div class="modal-overlay" id="modal-movimiento" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); justify-content: center; align-items: center; z-index: 2000;">
     <div class="modal" style="background: var(--bg-panel); padding: 30px; border-radius: 12px; width: 100%; max-width: 450px; box-shadow: 0 20px 40px rgba(0,0,0,0.2);">
       <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
@@ -303,6 +361,113 @@
     </div>
   </div>
 
+  <!-- MODAL 2: DETALLE DE PRODUCTOS VENDIDOS Y GANANCIA -->
+  <div class="modal-overlay" id="modal-detalle-ventas" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); justify-content: center; align-items: center; z-index: 2500; padding: 15px;">
+    <div class="modal" style="background: var(--bg-panel); padding: 25px; border-radius: 12px; width: 100%; max-width: 900px; max-height: 88vh; display: flex; flex-direction: column; box-shadow: 0 20px 40px rgba(0,0,0,0.25);">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; border-bottom: 1px solid var(--border-color); padding-bottom: 12px;">
+        <div>
+          <h3 style="color: var(--text-dark); margin: 0; font-size: 18px;"><i class="fas fa-coins" style="color: #059669;"></i> Detalle de Ventas y Ganancias por Producto</h3>
+          <p style="font-size: 12px; color: var(--text-muted); margin: 4px 0 0 0;">Solo ventas del POS (sin flujo de caja) · Periodo: <strong id="modal-ventas-periodo">Mes Actual</strong></p>
+        </div>
+        <button type="button" onclick="cerrarModalDetalleVentas()" style="background: none; border: none; font-size: 26px; color: var(--text-muted); cursor: pointer;">&times;</button>
+      </div>
+
+      <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 15px;">
+        <div style="background: var(--input-bg); padding: 12px; border-radius: 8px; border: 1px solid var(--border-color);">
+          <small style="color: var(--text-muted); display: block;">Total Vendido</small>
+          <strong id="det-total-vendido" style="font-size: 18px; color: var(--text-dark);">$0</strong>
+        </div>
+        <div style="background: var(--input-bg); padding: 12px; border-radius: 8px; border: 1px solid var(--border-color);">
+          <small style="color: var(--text-muted); display: block;">Costo de Entrada</small>
+          <strong id="det-total-costo" style="font-size: 18px; color: #64748b;">$0</strong>
+        </div>
+        <div style="background: #ecfdf5; padding: 12px; border-radius: 8px; border: 1px solid #a7f3d0;">
+          <small style="color: #047857; display: block;">Ganancia en Ventas</small>
+          <strong id="det-total-ganancia" style="font-size: 18px; color: #059669;">$0</strong>
+        </div>
+      </div>
+
+      <div class="table-responsive" style="overflow-y: auto; flex: 1;">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Producto</th>
+              <th style="text-align: center;">Cant.</th>
+              <th style="text-align: right;">P. Entrada (u.)</th>
+              <th style="text-align: right;">P. Salida (u.)</th>
+              <th style="text-align: right;">Total Venta</th>
+              <th style="text-align: right;">Ganancia</th>
+            </tr>
+          </thead>
+          <tbody id="tabla-detalle-ventas"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 3: GESTIÓN DE FIADOS Y ABONOS -->
+  <div class="modal-overlay" id="modal-fiados" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); justify-content: center; align-items: center; z-index: 2500; padding: 15px;">
+    <div class="modal" style="background: var(--bg-panel); padding: 25px; border-radius: 12px; width: 100%; max-width: 920px; max-height: 88vh; display: flex; flex-direction: column; box-shadow: 0 20px 40px rgba(0,0,0,0.25);">
+      <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 15px; border-bottom: 1px solid var(--border-color); padding-bottom: 12px;">
+        <div>
+          <h3 style="color: var(--text-dark); margin: 0; font-size: 18px;"><i class="fas fa-user-clock" style="color: #ea580c;"></i> Cartera de Fiados</h3>
+          <p style="font-size: 12px; color: var(--text-muted); margin: 4px 0 0 0;">Registra abonos para descontar de la deuda de cada cliente</p>
+        </div>
+        <div style="display: flex; align-items: center; gap: 10px;">
+          <select id="filtro-estado-fiados" onchange="renderizarTablaFiados()" style="padding: 7px 10px; border-radius: 6px; border: 1px solid var(--border-color); background: var(--input-bg); color: var(--text-dark); font-size: 13px;">
+            <option value="pendiente">Pendientes por cobrar</option>
+            <option value="pagado">Pagados / Saldados</option>
+            <option value="todos">Ver todos</option>
+          </select>
+          <button type="button" onclick="cerrarModalFiados()" style="background: none; border: none; font-size: 26px; color: var(--text-muted); cursor: pointer;">&times;</button>
+        </div>
+      </div>
+
+      <div class="table-responsive" style="overflow-y: auto; flex: 1;">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Cliente</th>
+              <th>Fecha / Recibo</th>
+              <th style="text-align: right;">Total Fiado</th>
+              <th style="text-align: right;">Abonado</th>
+              <th style="text-align: right;">Saldo Pendiente</th>
+              <th style="text-align: center;">Acciones</th>
+            </tr>
+          </thead>
+          <tbody id="tabla-fiados"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 4: ALERTAS DE STOCK BAJO -->
+  <div class="modal-overlay" id="modal-stock-bajo" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); justify-content: center; align-items: center; z-index: 2500; padding: 15px;">
+    <div class="modal" style="background: var(--bg-panel); padding: 25px; border-radius: 12px; width: 100%; max-width: 650px; max-height: 85vh; display: flex; flex-direction: column; box-shadow: 0 20px 40px rgba(0,0,0,0.25);">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; border-bottom: 1px solid var(--border-color); padding-bottom: 12px;">
+        <div>
+          <h3 style="color: var(--text-dark); margin: 0; font-size: 18px;"><i class="fas fa-exclamation-triangle" style="color: #dc2626;"></i> Productos con Stock Bajo (≤ 5 un.)</h3>
+          <p style="font-size: 12px; color: var(--text-muted); margin: 4px 0 0 0;">Productos que necesitas surtir pronto</p>
+        </div>
+        <button type="button" onclick="cerrarModalStockBajo()" style="background: none; border: none; font-size: 26px; color: var(--text-muted); cursor: pointer;">&times;</button>
+      </div>
+
+      <div class="table-responsive" style="overflow-y: auto; flex: 1;">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>SKU</th>
+              <th>Producto</th>
+              <th>Categoría</th>
+              <th style="text-align: center;">Stock Actual</th>
+            </tr>
+          </thead>
+          <tbody id="tabla-stock-bajo"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
   <script>
     const savedTheme = localStorage.getItem('theme') || 'light';
     document.documentElement.setAttribute('data-theme', savedTheme);
@@ -339,17 +504,45 @@
       else { badge.innerHTML = '<i class="fas fa-cloud-showers-heavy"></i> Sin conexión'; badge.style.background = '#fee2e2'; badge.style.color = '#dc2626'; }
     };
 
-    // FUNCIÓN PARA NAVEGAR ENTRE LAS 3 PESTAÑAS
-    window.cambiarPestana = function(pestana) {
+    window.cambiarPestana = function(pestana, btnEl) {
       document.querySelectorAll('.tab-content').forEach(el => el.style.display = 'none');
       document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
-      
-      document.getElementById('tab-' + pestana).style.display = 'block';
-      event.currentTarget.classList.add('active');
+      const target = document.getElementById('tab-' + pestana);
+      if (target) target.style.display = 'block';
+      if (btnEl) btnEl.classList.add('active');
+    };
+
+    // Instalador PWA
+    let deferredPrompt;
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+    });
+
+    window.descargarApp = async function() {
+      const profDrop = document.getElementById('profile-dropdown');
+      if(profDrop) profDrop.classList.remove('active');
+      if (deferredPrompt) {
+        deferredPrompt.prompt();
+        await deferredPrompt.userChoice;
+        deferredPrompt = null;
+      } else if (window.Swal) {
+        Swal.fire({
+          icon: 'info',
+          title: 'Instalación Manual',
+          html: '<b>En PC (Chrome/Edge):</b> Clic en el ícono de instalar en la barra de direcciones.<br><br><b>En Android:</b> Toca los 3 puntitos y elige "Instalar aplicación".',
+          confirmButtonColor: '#0ea5e9'
+        });
+      }
+    };
+
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
     }
   </script>
 
-  <!-- Asegúrate de subir la versión del JS -->
-  <script type="module" src="app_panel.js?v=29.0"></script>
+  <script type="module" src="app_panel.js?v=35.0"></script>
 </body>
 </html>

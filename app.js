@@ -722,12 +722,30 @@ window.insertarObs = function(texto) {
 window.toggleCreditFields = function() {
   const metodoSelect = document.getElementById('metodo-pago-venta');
   const creditSection = document.getElementById('credit-section');
-  if (!metodoSelect || !creditSection) return;
-  if (metodoSelect.value === 'Plataforma (Crédito)') creditSection.classList.add('active');
-  else { creditSection.classList.remove('active'); document.getElementById('cuota-inicial').value = ''; document.getElementById('abono-plataforma').value = ''; }
+  const fiadoSection = document.getElementById('fiado-section');
+  if (!metodoSelect) return;
+
+  if (creditSection) {
+    if (metodoSelect.value === 'Plataforma (Crédito)') creditSection.classList.add('active');
+    else {
+      creditSection.classList.remove('active');
+      document.getElementById('cuota-inicial').value = '';
+      document.getElementById('abono-plataforma').value = '';
+    }
+  }
+
+  if (fiadoSection) {
+    if (metodoSelect.value === 'Fiado') {
+      fiadoSection.style.display = 'block';
+    } else {
+      fiadoSection.style.display = 'none';
+      const fiadoInput = document.getElementById('fiado-abono-inicial');
+      if (fiadoInput) fiadoInput.value = '';
+    }
+  }
 }
 
-const camposCredito = ['cuota-inicial', 'abono-plataforma'];
+const camposCredito = ['cuota-inicial', 'abono-plataforma', 'fiado-abono-inicial'];
 camposCredito.forEach(id => {
   const el = document.getElementById(id);
   if (el) el.addEventListener('input', function() { let val = this.value.replace(/\D/g, ''); if(val) this.value = new Intl.NumberFormat('es-CO').format(val); }); 
@@ -786,20 +804,55 @@ window.procesarCobro = async function() {
   const vendedor = document.getElementById('pago-vendedor').value;
   const observaciones = document.getElementById('pago-observaciones').value;
 
-  let cuotaInicial = 0; let abonoPlataforma = 0;
+  // Evitar fiados anónimos sin cliente ni nombre en observaciones
+  if (metodoPago === 'Fiado' && clienteFinal === 'Consumidor final' && observaciones.trim() === '') {
+    if (window.Swal) {
+      Swal.fire({
+        icon: 'warning',
+        title: 'Falta el nombre del cliente',
+        text: 'Para registrar un Fiado, selecciona un cliente en la lista o escribe su nombre en Observaciones.',
+        confirmButtonColor: '#ea580c'
+      });
+    } else {
+      alert('Para registrar un Fiado, selecciona un cliente o escribe su nombre en Observaciones.');
+    }
+    return;
+  }
+
+  let cuotaInicial = 0;
+  let abonoPlataforma = 0;
+  let abonoInicialFiado = 0;
+  let saldoPendienteFiado = 0;
+
   if (metodoPago === 'Plataforma (Crédito)') {
     cuotaInicial = Number(document.getElementById('cuota-inicial').value.replace(/\D/g, '')) || 0;
     abonoPlataforma = Number(document.getElementById('abono-plataforma').value.replace(/\D/g, '')) || 0;
+  } else if (metodoPago === 'Fiado') {
+    const fiadoEl = document.getElementById('fiado-abono-inicial');
+    abonoInicialFiado = fiadoEl ? (Number(fiadoEl.value.replace(/\D/g, '')) || 0) : 0;
+    if (abonoInicialFiado > totalGlobalVenta) abonoInicialFiado = totalGlobalVenta;
+    saldoPendienteFiado = totalGlobalVenta - abonoInicialFiado;
   }
 
   const numComprobante = Math.floor(Math.random() * 10000) + 1; 
-  let htmlItems = ''; let itemsVenta = []; 
+  let htmlItems = '';
+  let itemsVenta = []; 
   
   carrito.forEach(item => {
     const subtotal = item.precioFinal * item.cantidad; 
-    itemsVenta.push({ id: item.id, nombre: item.nombre, cantidad: item.cantidad, precio_unitario: item.precioFinal, subtotal: subtotal, observacion: item.observacion });
-    
     const prodRef = productosReales.find(p => p.id === item.id);
+    const costoUnitario = prodRef ? (Number(prodRef.costo) || 0) : (Number(item.costo) || 0);
+
+    itemsVenta.push({
+      id: item.id,
+      nombre: item.nombre,
+      cantidad: item.cantidad,
+      costo_unitario: costoUnitario,
+      precio_unitario: item.precioFinal,
+      subtotal: subtotal,
+      observacion: item.observacion
+    });
+    
     if(prodRef) prodRef.stock -= item.cantidad;
 
     const obsImpresion = item.observacion ? `<br><span style="font-size:9px; color:#555;">${item.observacion}</span>` : '';
@@ -813,11 +866,16 @@ window.procesarCobro = async function() {
   const fechaCompleta = fechaObj.toLocaleString('es-CO');
   const fechaFiltro = fechaObj.toISOString().split('T')[0]; 
   const comprobanteCompleto = `${comercioActivo.prefijo}-${numComprobante}`;
-  const totalAContabilizar = (metodoPago === 'Plataforma (Crédito)') ? cuotaInicial : totalGlobalVenta;
+
+  let totalAContabilizar = totalGlobalVenta;
+  if (metodoPago === 'Plataforma (Crédito)') totalAContabilizar = cuotaInicial;
+  if (metodoPago === 'Fiado') totalAContabilizar = abonoInicialFiado;
 
   let infoCreditoTicket = '';
   if (metodoPago === 'Plataforma (Crédito)') {
-      infoCreditoTicket = `<div style="font-size: 11px; margin-top: 10px; border-top: 1px dashed #000; padding-top: 5px;"><strong>Detalle del Crédito:</strong><br>Cuota Inicial: ${formatearMoneda(cuotaInicial)}<br>Saldo Pendiente: ${formatearMoneda(totalGlobalVenta - cuotaInicial)}</div>`;
+    infoCreditoTicket = `<div style="font-size: 11px; margin-top: 10px; border-top: 1px dashed #000; padding-top: 5px;"><strong>Detalle del Crédito:</strong><br>Cuota Inicial: ${formatearMoneda(cuotaInicial)}<br>Saldo Pendiente: ${formatearMoneda(totalGlobalVenta - cuotaInicial)}</div>`;
+  } else if (metodoPago === 'Fiado') {
+    infoCreditoTicket = `<div style="font-size: 11px; margin-top: 10px; border-top: 1px dashed #000; padding-top: 5px;"><strong>Cuenta en Fiado:</strong><br>Abono Inicial: ${formatearMoneda(abonoInicialFiado)}<br><strong>Saldo Pendiente: ${formatearMoneda(saldoPendienteFiado)}</strong></div>`;
   }
   
   const obsTicket = observaciones ? `
@@ -826,8 +884,12 @@ window.procesarCobro = async function() {
       <span style="font-style: italic;">${observaciones}</span>
     </div>` : '';
 
+  const nombreMostrarCliente = (metodoPago === 'Fiado' && clienteFinal === 'Consumidor final' && observaciones.trim() !== '')
+    ? observaciones.trim()
+    : clienteFinal.split(' (')[0];
+
   const firmaVendedor = convertirTitulo(vendedor);
-  const firmaCliente = convertirTitulo(clienteFinal.split(' (')[0]);
+  const firmaCliente = convertirTitulo(nombreMostrarCliente);
   
   const firmasTicket = `
     <div style="display: flex; justify-content: space-between; margin-top: 40px; font-size: 10px; text-align: center;">
@@ -861,7 +923,7 @@ window.procesarCobro = async function() {
           <p style="margin: 4px 0; font-size: 11px;">Prop: ${comercioActivo.propietario}<br>NIT/CC: ${comercioActivo.nit}<br>${comercioActivo.direccion}<br>Tel: ${comercioActivo.telefono}</p>
           <p style="margin: 10px 0; border-top: 1px dashed #000; border-bottom: 1px dashed #000; padding: 5px 0;"><strong>COMPROBANTE DE VENTA</strong><br>No. ${comprobanteCompleto}<br>Fecha: ${fechaCompleta}<br>Cajero: ${vendedor}</p>
         </div>
-        <div style="font-size: 11px; margin-bottom: 10px;"><strong>Cliente:</strong> ${clienteFinal.split(' (')[0]}<br><strong>Pago:</strong> ${metodoPago}</div>
+        <div style="font-size: 11px; margin-bottom: 10px;"><strong>Cliente:</strong> ${nombreMostrarCliente}<br><strong>Pago:</strong> ${metodoPago}</div>
         <table style="width: 100%; font-size: 11px; text-align: left; border-collapse: collapse;">${htmlItems}</table>
         <p style="margin: 10px 0; border-top: 1px dashed #000; padding-top: 5px; font-size: 14px; text-align: right;"><strong>TOTAL: ${formatearMoneda(totalGlobalVenta)}</strong></p>
         ${infoCreditoTicket} 
@@ -879,10 +941,29 @@ window.procesarCobro = async function() {
   setTimeout(() => { ventanaImpresion.print(); ventanaImpresion.close(); }, 800);
 
   const registroVenta = {
-    comprobante: comprobanteCompleto, fecha_hora: fechaCompleta, fecha_filtro: fechaFiltro, cliente: clienteFinal,
-    vendedor: vendedor, metodo_pago: metodoPago, total_venta: totalGlobalVenta, cuota_inicial: cuotaInicial,
-    abono_plataforma: abonoPlataforma, total: totalAContabilizar, observaciones: observaciones, items: itemsVenta, html_tiquete: contenidoTiquete 
+    comprobante: comprobanteCompleto,
+    fecha_hora: fechaCompleta,
+    fecha_filtro: fechaFiltro,
+    cliente: (metodoPago === 'Fiado' && clienteFinal === 'Consumidor final') ? nombreMostrarCliente : clienteFinal,
+    vendedor: vendedor,
+    metodo_pago: metodoPago,
+    total_venta: totalGlobalVenta,
+    cuota_inicial: cuotaInicial,
+    abono_plataforma: abonoPlataforma,
+    total: totalAContabilizar,
+    observaciones: observaciones,
+    items: itemsVenta,
+    html_tiquete: contenidoTiquete
   };
+
+  if (metodoPago === 'Fiado') {
+    registroVenta.total_abonado = abonoInicialFiado;
+    registroVenta.saldo_pendiente = saldoPendienteFiado;
+    registroVenta.estado_fiado = saldoPendienteFiado <= 0 ? 'pagado' : 'pendiente';
+    registroVenta.abonos = abonoInicialFiado > 0
+      ? [{ fecha: fechaObj.toISOString(), monto: abonoInicialFiado, nota: 'Abono inicial al fiar' }]
+      : [];
+  }
 
   if (navigator.onLine) {
     try {
@@ -900,8 +981,12 @@ window.procesarCobro = async function() {
     guardarVentaOffline(registroVenta, carrito);
   }
 
-  window.vaciarCarrito(); window.cerrarModalPago();
-  document.getElementById('cuota-inicial').value = ''; document.getElementById('abono-plataforma').value = '';
+  window.vaciarCarrito();
+  window.cerrarModalPago();
+  document.getElementById('cuota-inicial').value = '';
+  document.getElementById('abono-plataforma').value = '';
+  const fiadoEl = document.getElementById('fiado-abono-inicial');
+  if (fiadoEl) fiadoEl.value = '';
 }
 
 function guardarVentaOffline(venta, carritoActual) {

@@ -19,7 +19,7 @@
   <script src="https://cdn.jsdelivr.net/npm/driver.js@1.3.1/dist/driver.js.iife.js"></script>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/driver.js@1.3.1/dist/driver.css"/>
   
-  <link rel="stylesheet" href="style.css?v=31.0">
+  <link rel="stylesheet" href="style.css?v=35.0">
 </head>
 <body>
 
@@ -143,6 +143,7 @@
             <option value="Efectivo">Efectivo</option>
             <option value="Transferencia">Transferencia</option>
             <option value="Plataforma (Crédito)">Plataforma (Crédito)</option>
+            <option value="Fiado">Fiado</option>
           </select>
         </div>
 
@@ -157,6 +158,13 @@
               <input type="text" id="abono-plataforma" placeholder="0" style="width: 100%; padding: 8px; border: 1px solid var(--border-color); border-radius: 6px; background: var(--input-bg); color: var(--text-dark); outline: none;">
             </div>
           </div>
+        </div>
+
+        <!-- CAMPO OPCIONAL PARA VENTAS EN FIADO -->
+        <div id="fiado-section" style="display: none; margin-bottom: 10px; padding: 10px; background: #fff7ed; border: 1px dashed #fb923c; border-radius: 8px;">
+          <label style="font-size: 11px; color: #c2410c; font-weight: bold; display: block; margin-bottom: 4px;">Abono Inicial del Fiado (Opcional $)</label>
+          <input type="text" id="fiado-abono-inicial" placeholder="0 (Deja vacío si fía todo)" style="width: 100%; padding: 8px; border: 1px solid #fdba74; border-radius: 6px; background: #ffffff; color: #1e293b; outline: none;">
+          <small style="font-size: 10px; color: #9a3412; display: block; margin-top: 4px;"><i class="fas fa-user-check"></i> Recuerda seleccionar el cliente abajo para llevar su cuenta.</small>
         </div>
 
         <div style="display: flex; gap: 5px; align-items: flex-end;">
@@ -588,6 +596,6 @@
   </script>
 
   <!-- ES FUNDAMENTAL CARGAR EL JS PARA QUE SE APLIQUEN LAS FUNCIONES DE LOS BOTONES -->
-  <script type="module" src="app.js?v=32.0"></script>
+  <script type="module" src="app.js?v=35.0"></script>
 </body>
 </html>

@@ -25,7 +25,9 @@ let initialLoad = true;
 let historialGlobal = [];
 let movimientosCaja = [];
 let inventarioBase = {};
-let miGrafica = null; 
+let detalleProductosPeriodo = [];
+let resumenVentasPeriodo = { totalVendido: 0, totalCosto: 0, totalGanancia: 0 };
+let miGrafica = null;
 
 setPersistence(auth, browserLocalPersistence).then(() => {
   onAuthStateChanged(auth, (user) => {
@@ -33,32 +35,30 @@ setPersistence(auth, browserLocalPersistence).then(() => {
       currentUID = user.uid;
       initialLoad = false;
       const correoUsuarioSpan = document.getElementById('global-correo-usuario');
-      if(correoUsuarioSpan) correoUsuarioSpan.textContent = user.email;
-      
+      if (correoUsuarioSpan) correoUsuarioSpan.textContent = user.email;
       cargarDatosCompletos();
-      
     } else {
       if (!initialLoad) window.location.replace('/');
-      else setTimeout(() => { if(!auth.currentUser) window.location.replace('/'); }, 1000);
+      else setTimeout(() => { if (!auth.currentUser) window.location.replace('/'); }, 1000);
     }
   });
 }).catch(console.error);
 
 // ==============================================================
-// CARGA DE DATOS PRINCIPAL
+// CARGA DE DATOS EN TIEMPO REAL
 // ==============================================================
 function cargarDatosCompletos() {
   onValue(dbRef(db, `negocios/${currentUID}/perfil`), (snapshot) => {
     if (snapshot.exists()) {
       const perfil = snapshot.val();
       const tituloHeader = document.getElementById('global-nombre-negocio');
-      if(tituloHeader) tituloHeader.textContent = perfil.nombre_comercial;
+      if (tituloHeader) tituloHeader.textContent = perfil.nombre_comercial;
       
       const usuarioHeader = document.getElementById('global-nombre-usuario');
       if (usuarioHeader) {
-          if(perfil.nombre_comercial.includes("TecnoAldy")) usuarioHeader.textContent = "Aldibier Rivera";
-          else if(perfil.nombre_comercial.includes("Cell Shopping")) usuarioHeader.textContent = "Giovanny Ortegon";
-          else usuarioHeader.textContent = perfil.propietario;
+        if (perfil.nombre_comercial && perfil.nombre_comercial.includes("TecnoAldy")) usuarioHeader.textContent = "Aldibier Rivera";
+        else if (perfil.nombre_comercial && perfil.nombre_comercial.includes("Cell Shopping")) usuarioHeader.textContent = "Giovanny Ortegon";
+        else usuarioHeader.textContent = perfil.propietario || "Usuario";
       }
       
       document.getElementById('ajustes-nombre').value = perfil.nombre_comercial || "";
@@ -67,38 +67,37 @@ function cargarDatosCompletos() {
       document.getElementById('ajustes-telefono').value = perfil.telefono || "";
       document.getElementById('ajustes-direccion').value = perfil.direccion || "";
       
-      if(perfil.logo) {
-          const hdLogo = document.getElementById('header-logo-img');
-          const sdLogo = document.getElementById('sidebar-logo-img');
-          if (hdLogo) hdLogo.src = perfil.logo;
-          if (sdLogo) sdLogo.src = perfil.logo;
-          
-          const preview = document.getElementById('ajustes-logo-preview');
-          if (preview) { preview.src = perfil.logo; preview.style.display = 'block'; }
-          const logoIcon = document.getElementById('ajustes-logo-icon');
-          if (logoIcon) logoIcon.style.display = 'none';
+      if (perfil.logo) {
+        const hdLogo = document.getElementById('header-logo-img');
+        const sdLogo = document.getElementById('sidebar-logo-img');
+        if (hdLogo) hdLogo.src = perfil.logo;
+        if (sdLogo) sdLogo.src = perfil.logo;
+        const preview = document.getElementById('ajustes-logo-preview');
+        if (preview) { preview.src = perfil.logo; preview.style.display = 'block'; }
+        const logoIcon = document.getElementById('ajustes-logo-icon');
+        if (logoIcon) logoIcon.style.display = 'none';
       }
     }
   });
 
   onValue(dbRef(db, `negocios/${currentUID}/configuracion_legal`), (snapshot) => {
-      if (snapshot.exists()) {
-          const config = snapshot.val();
-          document.getElementById('ajustes-prefijo').value = config.prefijo_documento || "";
-          document.getElementById('ajustes-leyenda').value = config.leyenda || "";
-      }
+    if (snapshot.exists()) {
+      const config = snapshot.val();
+      document.getElementById('ajustes-prefijo').value = config.prefijo_documento || "";
+      document.getElementById('ajustes-leyenda').value = config.leyenda || "";
+    }
   });
 
   onValue(dbRef(db, `negocios/${currentUID}/inventario`), (snapshot) => {
-      if (snapshot.exists()) inventarioBase = snapshot.val();
-      else inventarioBase = {};
+    inventarioBase = snapshot.exists() ? snapshot.val() : {};
+    actualizarMetricasInventario();
+    procesarDashboard();
   });
 
-  // CARGAMOS VENTAS E INGRESOS/EGRESOS AL MISMO TIEMPO
   const ventasRef = dbRef(db, `negocios/${currentUID}/historial`);
   const movRef = dbRef(db, `negocios/${currentUID}/movimientos_caja`);
 
-  Promise.all([ get(ventasRef), get(movRef) ]).then(() => {
+  Promise.all([get(ventasRef), get(movRef)]).then(() => {
     onValue(ventasRef, (snapshot) => {
       historialGlobal = [];
       if (snapshot.exists()) {
@@ -120,351 +119,722 @@ function cargarDatosCompletos() {
 }
 
 function actualizarAmbasPestanas() {
-    procesarDashboard();
-    procesarTablaFlujoCaja();
+  procesarDashboard();
+  procesarTablaFlujoCaja();
+  if (document.getElementById('modal-fiados')?.style.display === 'flex') {
+    window.renderizarTablaFiados();
+  }
 }
 
 // ==============================================================
-// LÓGICA DE FECHAS (AGREGADO "ESTA SEMANA" PARA GRÁFICA LIMPIA)
+// MÉTRICAS DE INVENTARIO (CAPITAL Y STOCK BAJO)
+// ==============================================================
+function actualizarMetricasInventario() {
+  let capitalCosto = 0;
+  let valorVentaEstimado = 0;
+  let conteoStockBajo = 0;
+
+  Object.values(inventarioBase).forEach(prod => {
+    const stock = Number(prod.stock) || 0;
+    const costo = Number(prod.costo) || 0;
+    const precio = Number(prod.precio) || 0;
+    if (stock > 0) {
+      capitalCosto += costo * stock;
+      valorVentaEstimado += precio * stock;
+    }
+    if (stock <= 5) conteoStockBajo++;
+  });
+
+  const elCap = document.getElementById('dash-valor-inventario');
+  const elVenta = document.getElementById('dash-valor-venta-inv');
+  const elBajo = document.getElementById('dash-stock-bajo');
+
+  if (elCap) elCap.textContent = formatearMoneda(capitalCosto);
+  if (elVenta) elVenta.textContent = `Venta est.: ${formatearMoneda(valorVentaEstimado)}`;
+  if (elBajo) elBajo.textContent = conteoStockBajo;
+}
+
+// ==============================================================
+// LÓGICA DE FECHAS
 // ==============================================================
 function obtenerLimitesDeFecha(filtro) {
-    const ahora = new Date();
-    let inicio, fin;
+  const ahora = new Date();
+  let inicio, fin;
 
-    if (filtro === 'esta_semana') {
-        const d = new Date(ahora);
-        const day = d.getDay();
-        const diff = d.getDate() - day + (day === 0 ? -6 : 1); // Ajusta al Lunes
-        inicio = new Date(d.setDate(diff));
-        inicio.setHours(0,0,0,0);
-        
-        fin = new Date(inicio);
-        fin.setDate(inicio.getDate() + 6); // Hasta el Domingo
-        fin.setHours(23,59,59,999);
-    }
-    else if (filtro === 'este_mes') {
-        inicio = new Date(ahora.getFullYear(), ahora.getMonth(), 1);
-        fin = new Date(ahora.getFullYear(), ahora.getMonth() + 1, 0, 23, 59, 59);
-    } 
-    else if (filtro === 'mes_anterior') {
-        inicio = new Date(ahora.getFullYear(), ahora.getMonth() - 1, 1);
-        fin = new Date(ahora.getFullYear(), ahora.getMonth(), 0, 23, 59, 59);
-    } 
-    else if (filtro === 'este_año') {
-        inicio = new Date(ahora.getFullYear(), 0, 1);
-        fin = new Date(ahora.getFullYear(), 11, 31, 23, 59, 59);
-    }
-    return { inicio, fin };
+  if (filtro === 'esta_semana') {
+    const d = new Date(ahora);
+    const day = d.getDay();
+    const diff = d.getDate() - day + (day === 0 ? -6 : 1);
+    inicio = new Date(d.setDate(diff));
+    inicio.setHours(0, 0, 0, 0);
+    fin = new Date(inicio);
+    fin.setDate(inicio.getDate() + 6);
+    fin.setHours(23, 59, 59, 999);
+  } else if (filtro === 'este_mes') {
+    inicio = new Date(ahora.getFullYear(), ahora.getMonth(), 1);
+    fin = new Date(ahora.getFullYear(), ahora.getMonth() + 1, 0, 23, 59, 59);
+  } else if (filtro === 'mes_anterior') {
+    inicio = new Date(ahora.getFullYear(), ahora.getMonth() - 1, 1);
+    fin = new Date(ahora.getFullYear(), ahora.getMonth(), 0, 23, 59, 59);
+  } else if (filtro === 'este_año') {
+    inicio = new Date(ahora.getFullYear(), 0, 1);
+    fin = new Date(ahora.getFullYear(), 11, 31, 23, 59, 59);
+  }
+  return { inicio, fin };
+}
+
+function obtenerSaldoFiado(venta) {
+  if (typeof venta.saldo_pendiente === 'number') return venta.saldo_pendiente;
+  const abonado = Number(venta.total_abonado) || 0;
+  return Math.max(0, (Number(venta.total_venta) || 0) - abonado);
 }
 
 // ==============================================================
-// PESTAÑA 1: PROCESAR DASHBOARD (RESUMEN)
+// PESTAÑA 1: PROCESAR DASHBOARD
 // ==============================================================
 function procesarDashboard() {
   const selectFiltro = document.getElementById('filtro-periodo');
-  if(!selectFiltro) return;
+  if (!selectFiltro) return;
   const filtro = selectFiltro.value;
   const { inicio, fin } = obtenerLimitesDeFecha(filtro);
-  
+
   let ventasTotales = 0;
+  let gananciaSoloVentas = 0;
+  let totalCostoVentas = 0;
   let gananciaNeta = 0;
-  let cuentasPorCobrar = 0; 
+  let cuentasPorCobrar = 0;
   let cantidadProductosVendidos = 0;
+  let totalFiadosPendientes = 0;
+  let cantidadFiadosPendientes = 0;
+
   const resumenPorFecha = {};
+  const mapaProductos = {};
 
-  // 1. Sumar Ventas
+  // 1. Ventas del periodo + Fiados históricos pendientes
   historialGlobal.forEach(venta => {
-      if(!venta.fecha_filtro) return;
-      const partesFecha = venta.fecha_filtro.split('-'); 
-      const fechaVentaObj = new Date(partesFecha[0], partesFecha[1] - 1, partesFecha[2]);
-
-      if (fechaVentaObj >= inicio && fechaVentaObj <= fin) {
-          ventasTotales += venta.total_venta;
-          
-          if (venta.metodo_pago === 'Plataforma (Crédito)') {
-              const saldoFaltante = venta.total_venta - (venta.cuota_inicial || 0);
-              cuentasPorCobrar += saldoFaltante;
-          }
-
-          let costoTotalItems = 0;
-          if (venta.items) {
-              venta.items.forEach(item => {
-                  cantidadProductosVendidos += item.cantidad;
-                  let costoUnitario = 0;
-                  if (inventarioBase[item.id] && inventarioBase[item.id].costo) {
-                      costoUnitario = inventarioBase[item.id].costo;
-                  }
-                  costoTotalItems += (costoUnitario * item.cantidad);
-              });
-          }
-          gananciaNeta += (venta.total_venta - costoTotalItems);
-
-          const etiquetaDia = `${partesFecha[2]}/${partesFecha[1]}`;
-          if(!resumenPorFecha[etiquetaDia]) resumenPorFecha[etiquetaDia] = 0;
-          resumenPorFecha[etiquetaDia] += venta.total_venta;
+    // Fiados siempre suman toda la deuda activa sin importar el mes
+    if (venta.metodo_pago === 'Fiado') {
+      const saldo = obtenerSaldoFiado(venta);
+      if (saldo > 0) {
+        totalFiadosPendientes += saldo;
+        cantidadFiadosPendientes++;
       }
+    }
+
+    if (!venta.fecha_filtro) return;
+    const partesFecha = venta.fecha_filtro.split('-');
+    const fechaVentaObj = new Date(partesFecha[0], partesFecha[1] - 1, partesFecha[2]);
+
+    if (fechaVentaObj >= inicio && fechaVentaObj <= fin) {
+      const totalVentaNum = Number(venta.total_venta) || 0;
+      ventasTotales += totalVentaNum;
+
+      if (venta.metodo_pago === 'Plataforma (Crédito)') {
+        const saldoFaltante = totalVentaNum - (Number(venta.cuota_inicial) || 0);
+        cuentasPorCobrar += saldoFaltante;
+      }
+
+      let costoTotalItems = 0;
+      if (venta.items && Array.isArray(venta.items)) {
+        venta.items.forEach(item => {
+          const cant = Number(item.cantidad) || 0;
+          const precioSalida = Number(item.precio_unitario) || 0;
+          const subtotalItem = Number(item.subtotal) || (precioSalida * cant);
+          const costoUnitario = (typeof item.costo_unitario === 'number')
+            ? item.costo_unitario
+            : (inventarioBase[item.id] && inventarioBase[item.id].costo ? Number(inventarioBase[item.id].costo) : 0);
+
+          cantidadProductosVendidos += cant;
+          const costoItemTotal = costoUnitario * cant;
+          costoTotalItems += costoItemTotal;
+
+          // Agrupar por producto + precio de salida para el modal de detalle
+          const clave = `${item.id || item.nombre}_${precioSalida}_${costoUnitario}`;
+          if (!mapaProductos[clave]) {
+            mapaProductos[clave] = {
+              nombre: item.nombre || 'Producto',
+              cantidad: 0,
+              costoUnitario: costoUnitario,
+              precioSalida: precioSalida,
+              totalVenta: 0,
+              totalCosto: 0,
+              ganancia: 0
+            };
+          }
+          mapaProductos[clave].cantidad += cant;
+          mapaProductos[clave].totalVenta += subtotalItem;
+          mapaProductos[clave].totalCosto += costoItemTotal;
+          mapaProductos[clave].ganancia += (subtotalItem - costoItemTotal);
+        });
+      }
+
+      totalCostoVentas += costoTotalItems;
+      gananciaSoloVentas += (totalVentaNum - costoTotalItems);
+
+      const etiquetaDia = `${partesFecha[2]}/${partesFecha[1]}`;
+      if (!resumenPorFecha[etiquetaDia]) resumenPorFecha[etiquetaDia] = 0;
+      resumenPorFecha[etiquetaDia] += totalVentaNum;
+    }
   });
 
-  // 2. Afectar Ganancia Neta con los movimientos del Dashboard
+  detalleProductosPeriodo = Object.values(mapaProductos).sort((a, b) => b.ganancia - a.ganancia);
+  resumenVentasPeriodo = {
+    totalVendido: ventasTotales,
+    totalCosto: totalCostoVentas,
+    totalGanancia: gananciaSoloVentas
+  };
+
+  // 2. Ganancia Neta = Ganancia de ventas + Ingresos extra - Egresos del periodo
+  gananciaNeta = gananciaSoloVentas;
   movimientosCaja.forEach(mov => {
-      const fechaMovObj = new Date(mov.fecha);
-      if (fechaMovObj >= inicio && fechaMovObj <= fin) {
-          if(mov.tipo === 'egreso') gananciaNeta -= mov.valor;
-          else if(mov.tipo === 'ingreso') gananciaNeta += mov.valor;
-      }
+    const fechaMovObj = new Date(mov.fecha);
+    if (fechaMovObj >= inicio && fechaMovObj <= fin) {
+      if (mov.tipo === 'egreso') gananciaNeta -= Number(mov.valor) || 0;
+      else if (mov.tipo === 'ingreso') gananciaNeta += Number(mov.valor) || 0;
+    }
   });
 
+  // 3. Pintar tarjetas
   document.getElementById('dash-ventas').textContent = formatearMoneda(ventasTotales);
   document.getElementById('dash-ganancia').textContent = formatearMoneda(gananciaNeta);
   document.getElementById('dash-creditos').textContent = formatearMoneda(cuentasPorCobrar);
   document.getElementById('dash-cant-prods').textContent = cantidadProductosVendidos;
 
-  actualizarGrafica(resumenPorFecha, filtro);
+  const elGanVentas = document.getElementById('dash-ganancia-ventas');
+  if (elGanVentas) elGanVentas.textContent = formatearMoneda(gananciaSoloVentas);
+
+  const elFiados = document.getElementById('dash-fiados');
+  const elFiadosCount = document.getElementById('dash-fiados-count');
+  if (elFiados) elFiados.textContent = formatearMoneda(totalFiadosPendientes);
+  if (elFiadosCount) elFiadosCount.textContent = `${cantidadFiadosPendientes} pendiente${cantidadFiadosPendientes === 1 ? '' : 's'}`;
+
+  actualizarGrafica(resumenPorFecha);
 }
 
 // ==============================================================
-// PESTAÑA 2: PROCESAR TABLA DE FLUJO DE CAJA (SEPARADA)
+// MODAL: DETALLE DE PRODUCTOS VENDIDOS Y GANANCIA
+// ==============================================================
+window.abrirModalDetalleVentas = function() {
+  const selectFiltro = document.getElementById('filtro-periodo');
+  const textoPeriodo = selectFiltro ? selectFiltro.options[selectFiltro.selectedIndex].text : 'Mes Actual';
+  document.getElementById('modal-ventas-periodo').textContent = textoPeriodo;
+
+  document.getElementById('det-total-vendido').textContent = formatearMoneda(resumenVentasPeriodo.totalVendido);
+  document.getElementById('det-total-costo').textContent = formatearMoneda(resumenVentasPeriodo.totalCosto);
+  document.getElementById('det-total-ganancia').textContent = formatearMoneda(resumenVentasPeriodo.totalGanancia);
+
+  const tbody = document.getElementById('tabla-detalle-ventas');
+  tbody.innerHTML = '';
+
+  if (detalleProductosPeriodo.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="6" style="text-align: center; padding: 25px; color: var(--text-muted);">No hay productos vendidos en este periodo.</td></tr>`;
+  } else {
+    detalleProductosPeriodo.forEach(item => {
+      const tr = document.createElement('tr');
+      const colorGanancia = item.ganancia >= 0 ? '#059669' : '#dc2626';
+      tr.innerHTML = `
+        <td><strong>${item.nombre}</strong></td>
+        <td style="text-align: center;">${item.cantidad}</td>
+        <td style="text-align: right; color: var(--text-muted);">${formatearMoneda(item.costoUnitario)}</td>
+        <td style="text-align: right;">${formatearMoneda(item.precioSalida)}</td>
+        <td style="text-align: right; font-weight: 600;">${formatearMoneda(item.totalVenta)}</td>
+        <td style="text-align: right; font-weight: bold; color: ${colorGanancia};">${formatearMoneda(item.ganancia)}</td>
+      `;
+      tbody.appendChild(tr);
+    });
+  }
+
+  document.getElementById('modal-detalle-ventas').style.display = 'flex';
+};
+
+window.cerrarModalDetalleVentas = function() {
+  document.getElementById('modal-detalle-ventas').style.display = 'none';
+};
+
+// ==============================================================
+// MODAL: CARTERA DE FIADOS Y ABONOS
+// ==============================================================
+window.abrirModalFiados = function() {
+  window.renderizarTablaFiados();
+  document.getElementById('modal-fiados').style.display = 'flex';
+};
+
+window.cerrarModalFiados = function() {
+  document.getElementById('modal-fiados').style.display = 'none';
+};
+
+window.renderizarTablaFiados = function() {
+  const filtroEstado = document.getElementById('filtro-estado-fiados')?.value || 'pendiente';
+  const tbody = document.getElementById('tabla-fiados');
+  if (!tbody) return;
+  tbody.innerHTML = '';
+
+  const fiados = historialGlobal
+    .filter(v => v.metodo_pago === 'Fiado')
+    .filter(v => {
+      const saldo = obtenerSaldoFiado(v);
+      if (filtroEstado === 'pendiente') return saldo > 0;
+      if (filtroEstado === 'pagado') return saldo <= 0;
+      return true;
+    })
+    .sort((a, b) => (a.id < b.id ? 1 : -1));
+
+  if (fiados.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="6" style="text-align: center; padding: 25px; color: var(--text-muted);">No hay registros de fiados en esta vista.</td></tr>`;
+    return;
+  }
+
+  fiados.forEach(venta => {
+    const total = Number(venta.total_venta) || 0;
+    const saldo = obtenerSaldoFiado(venta);
+    const abonado = total - saldo;
+    const esPagado = saldo <= 0;
+    const badgeEstado = esPagado
+      ? `<span class="badge-mov ingreso">Pagado</span>`
+      : `<span class="badge-mov egreso">Debe ${formatearMoneda(saldo)}</span>`;
+
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td>
+        <strong>${venta.cliente}</strong>
+        ${venta.observaciones ? `<div style="font-size: 11px; color: var(--text-muted);">${venta.observaciones}</div>` : ''}
+      </td>
+      <td>
+        <div>${venta.fecha_hora || venta.fecha_filtro || ''}</div>
+        <small style="color: var(--text-muted);">${venta.comprobante || ''}</small>
+      </td>
+      <td style="text-align: right;">${formatearMoneda(total)}</td>
+      <td style="text-align: right; color: #16a34a; font-weight: 600;">${formatearMoneda(abonado)}</td>
+      <td style="text-align: right;">${badgeEstado}</td>
+      <td style="text-align: center;">
+        <div style="display: flex; gap: 6px; justify-content: center;">
+          ${!esPagado ? `<button onclick="registrarAbonoFiado('${venta.id}')" style="padding: 6px 10px; background: #10b981; color: white; border: none; border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: bold;"><i class="fas fa-plus-circle"></i> Abonar</button>` : ''}
+          <button onclick="verHistorialAbonos('${venta.id}')" style="padding: 6px 10px; background: var(--input-bg); color: var(--text-dark); border: 1px solid var(--border-color); border-radius: 6px; cursor: pointer; font-size: 12px;" title="Ver abonos"><i class="fas fa-history"></i></button>
+        </div>
+      </td>
+    `;
+    tbody.appendChild(tr);
+  });
+};
+
+window.registrarAbonoFiado = async function(idVenta) {
+  const venta = historialGlobal.find(v => v.id === idVenta);
+  if (!venta) return;
+
+  const total = Number(venta.total_venta) || 0;
+  const saldoActual = obtenerSaldoFiado(venta);
+
+  const { value: formValues } = await Swal.fire({
+    title: `Registrar Abono`,
+    html: `
+      <div style="text-align: left; font-size: 13px; margin-bottom: 12px;">
+        <strong>Cliente:</strong> ${venta.cliente}<br>
+        <strong>Saldo actual:</strong> <span style="color: #dc2626; font-weight: bold;">${formatearMoneda(saldoActual)}</span>
+      </div>
+      <label style="display:block; text-align:left; font-size:12px; margin-bottom:4px;">Monto que abona hoy ($):</label>
+      <input id="swal-abono-monto" class="swal2-input" style="margin:0 0 12px 0; width:100%;" placeholder="Ej: 50000" value="${saldoActual}">
+      <label style="display:block; text-align:left; font-size:12px; margin-bottom:4px;">Nota / Método (Opcional):</label>
+      <input id="swal-abono-nota" class="swal2-input" style="margin:0 0 12px 0; width:100%;" placeholder="Ej: Efectivo, Nequi...">
+      <label style="display:flex; align-items:center; gap:8px; font-size:12px; cursor:pointer; text-align:left;">
+        <input type="checkbox" id="swal-abono-flujo" checked>
+        <span>Registrar también este abono como Ingreso en Flujo de Caja</span>
+      </label>
+    `,
+    showCancelButton: true,
+    confirmButtonText: 'Guardar Abono',
+    cancelButtonText: 'Cancelar',
+    confirmButtonColor: '#10b981',
+    preConfirm: () => {
+      const montoRaw = document.getElementById('swal-abono-monto').value.replace(/\D/g, '');
+      const monto = Number(montoRaw);
+      const nota = document.getElementById('swal-abono-nota').value.trim();
+      const sumarCaja = document.getElementById('swal-abono-flujo').checked;
+      if (!monto || monto <= 0) {
+        Swal.showValidationMessage('Ingresa un monto válido mayor a 0.');
+        return false;
+      }
+      if (monto > saldoActual) {
+        Swal.showValidationMessage(`El abono no puede superar el saldo pendiente (${formatearMoneda(saldoActual)}).`);
+        return false;
+      }
+      return { monto, nota, sumarCaja };
+    }
+  });
+
+  if (!formValues) return;
+
+  if (!navigator.onLine) {
+    Swal.fire({ icon: 'error', title: 'Sin internet', text: 'Necesitas conexión para registrar el abono.', confirmButtonColor: '#ef4444' });
+    return;
+  }
+
+  try {
+    const abonosPrevios = Array.isArray(venta.abonos) ? [...venta.abonos] : [];
+    abonosPrevios.push({
+      fecha: new Date().toISOString(),
+      monto: formValues.monto,
+      nota: formValues.nota || 'Abono a deuda'
+    });
+
+    const nuevoSaldo = Math.max(0, saldoActual - formValues.monto);
+    const nuevoTotalAbonado = total - nuevoSaldo;
+
+    await update(dbRef(db, `negocios/${currentUID}/historial/${idVenta}`), {
+      total_abonado: nuevoTotalAbonado,
+      saldo_pendiente: nuevoSaldo,
+      total: nuevoTotalAbonado,
+      estado_fiado: nuevoSaldo <= 0 ? 'pagado' : 'pendiente',
+      abonos: abonosPrevios
+    });
+
+    if (formValues.sumarCaja) {
+      await set(push(dbRef(db, `negocios/${currentUID}/movimientos_caja`)), {
+        tipo: 'ingreso',
+        concepto: `Abono fiado: ${venta.cliente} (${venta.comprobante || ''})${formValues.nota ? ' - ' + formValues.nota : ''}`,
+        valor: formValues.monto,
+        fecha: new Date().toISOString()
+      });
+    }
+
+    Swal.fire({
+      icon: 'success',
+      title: nuevoSaldo <= 0 ? '¡Deuda Saldada!' : 'Abono Registrado',
+      text: nuevoSaldo <= 0 ? 'Este cliente quedó al día.' : `Saldo restante: ${formatearMoneda(nuevoSaldo)}`,
+      confirmButtonColor: '#10b981'
+    });
+  } catch (err) {
+    console.error(err);
+    Swal.fire({ icon: 'error', title: 'Error', text: 'No se pudo guardar el abono.', confirmButtonColor: '#ef4444' });
+  }
+};
+
+window.verHistorialAbonos = function(idVenta) {
+  const venta = historialGlobal.find(v => v.id === idVenta);
+  if (!venta) return;
+  const abonos = Array.isArray(venta.abonos) ? venta.abonos : [];
+  const itemsLista = (venta.items || []).map(i => `• ${i.cantidad}x ${i.nombre} (${formatearMoneda(i.subtotal)})`).join('<br>');
+
+  const htmlAbonos = abonos.length === 0
+    ? '<p style="color:#64748b; font-size:13px;">Aún no registra abonos.</p>'
+    : abonos.map(a => {
+        const f = new Date(a.fecha).toLocaleString('es-CO', { dateStyle: 'short', timeStyle: 'short' });
+        return `<div style="display:flex; justify-content:space-between; padding:6px 0; border-bottom:1px solid #e2e8f0; font-size:13px;">
+          <span>${f} · ${a.nota || 'Abono'}</span>
+          <strong style="color:#16a34a;">+ ${formatearMoneda(a.monto)}</strong>
+        </div>`;
+      }).join('');
+
+  Swal.fire({
+    title: venta.cliente,
+    html: `
+      <div style="text-align:left; font-size:13px; margin-bottom:12px;">
+        <strong>Productos fiados:</strong><br>${itemsLista || 'Sin detalle'}
+      </div>
+      <div style="text-align:left; margin-top:10px;">
+        <strong style="font-size:13px;">Historial de Abonos:</strong>
+        <div style="margin-top:6px;">${htmlAbonos}</div>
+      </div>
+    `,
+    confirmButtonText: 'Cerrar',
+    confirmButtonColor: '#0ea5e9'
+  });
+};
+
+// ==============================================================
+// MODAL: ALERTAS DE STOCK BAJO
+// ==============================================================
+window.abrirModalStockBajo = function() {
+  const tbody = document.getElementById('tabla-stock-bajo');
+  tbody.innerHTML = '';
+
+  const bajos = Object.values(inventarioBase)
+    .filter(p => (Number(p.stock) || 0) <= 5)
+    .sort((a, b) => (Number(a.stock) || 0) - (Number(b.stock) || 0));
+
+  if (bajos.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="4" style="text-align: center; padding: 25px; color: #16a34a; font-weight: 600;">¡Todo tu inventario tiene buen stock!</td></tr>`;
+  } else {
+    bajos.forEach(p => {
+      const stock = Number(p.stock) || 0;
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td>${p.codigo || '-'}</td>
+        <td><strong>${p.nombre}</strong></td>
+        <td>${p.categoria || '-'}</td>
+        <td style="text-align: center;"><span class="badge-mov egreso">${stock} un.</span></td>
+      `;
+      tbody.appendChild(tr);
+    });
+  }
+
+  document.getElementById('modal-stock-bajo').style.display = 'flex';
+};
+
+window.cerrarModalStockBajo = function() {
+  document.getElementById('modal-stock-bajo').style.display = 'none';
+};
+
+// ==============================================================
+// PESTAÑA 2: FLUJO DE CAJA (CON TOTALES INGRESOS Y EGRESOS)
 // ==============================================================
 function procesarTablaFlujoCaja() {
   const selectFiltroCaja = document.getElementById('filtro-caja-periodo');
-  if(!selectFiltroCaja) return;
+  if (!selectFiltroCaja) return;
   const filtro = selectFiltroCaja.value;
   const { inicio, fin } = obtenerLimitesDeFecha(filtro);
 
   const tbodyMovs = document.getElementById('tabla-movimientos');
-  if(!tbodyMovs) return;
-  
+  if (!tbodyMovs) return;
+
   tbodyMovs.innerHTML = '';
   let hayMovimientosEnMes = false;
+  let totalIngresos = 0;
+  let totalEgresos = 0;
 
-  movimientosCaja.sort((a,b) => new Date(b.fecha) - new Date(a.fecha)).forEach(mov => {
-      const fechaMovObj = new Date(mov.fecha);
-      
-      // Filtrar la tabla según el filtro exclusivo de la pestaña "Flujo de Caja"
-      if (fechaMovObj >= inicio && fechaMovObj <= fin) {
-          hayMovimientosEnMes = true;
+  movimientosCaja.sort((a, b) => new Date(b.fecha) - new Date(a.fecha)).forEach(mov => {
+    const fechaMovObj = new Date(mov.fecha);
 
-          const tr = document.createElement('tr');
-          const fechaLegible = new Date(mov.fecha).toLocaleString('es-CO', { dateStyle: 'short', timeStyle: 'short' });
-          const badgeClass = mov.tipo === 'egreso' ? 'egreso' : 'ingreso';
-          const badgeText = mov.tipo === 'egreso' ? 'Egreso' : 'Ingreso';
-          const signo = mov.tipo === 'egreso' ? '-' : '+';
-          const color = mov.tipo === 'egreso' ? '#dc2626' : '#16a34a';
+    if (fechaMovObj >= inicio && fechaMovObj <= fin) {
+      hayMovimientosEnMes = true;
+      const valorNum = Number(mov.valor) || 0;
 
-          tr.innerHTML = `
-            <td>${fechaLegible}</td>
-            <td><span class="badge-mov ${badgeClass}">${badgeText}</span></td>
-            <td>${mov.concepto}</td>
-            <td style="text-align: right; color: ${color}; font-weight: bold;">${signo} ${formatearMoneda(mov.valor)}</td>
-            <td style="text-align: center;">
-              <button onclick="eliminarMovimiento('${mov.id}')" style="background: none; border: none; color: #ef4444; cursor: pointer;" title="Eliminar"><i class="fas fa-trash-alt"></i></button>
-            </td>
-          `;
-          tbodyMovs.appendChild(tr);
-      }
+      if (mov.tipo === 'egreso') totalEgresos += valorNum;
+      else if (mov.tipo === 'ingreso') totalIngresos += valorNum;
+
+      const tr = document.createElement('tr');
+      const fechaLegible = new Date(mov.fecha).toLocaleString('es-CO', { dateStyle: 'short', timeStyle: 'short' });
+      const badgeClass = mov.tipo === 'egreso' ? 'egreso' : 'ingreso';
+      const badgeText = mov.tipo === 'egreso' ? 'Egreso' : 'Ingreso';
+      const signo = mov.tipo === 'egreso' ? '-' : '+';
+      const color = mov.tipo === 'egreso' ? '#dc2626' : '#16a34a';
+
+      tr.innerHTML = `
+        <td>${fechaLegible}</td>
+        <td><span class="badge-mov ${badgeClass}">${badgeText}</span></td>
+        <td>${mov.concepto}</td>
+        <td style="text-align: right; color: ${color}; font-weight: bold;">${signo} ${formatearMoneda(valorNum)}</td>
+        <td style="text-align: center;">
+          <button onclick="eliminarMovimiento('${mov.id}')" style="background: none; border: none; color: #ef4444; cursor: pointer;" title="Eliminar"><i class="fas fa-trash-alt"></i></button>
+        </td>
+      `;
+      tbodyMovs.appendChild(tr);
+    }
   });
 
-  if(!hayMovimientosEnMes) {
-      tbodyMovs.innerHTML = `<tr><td colspan="5" style="text-align: center; padding: 20px; color: var(--text-muted);">No hay movimientos registrados en este periodo.</td></tr>`;
+  const elTotIng = document.getElementById('caja-total-ingresos');
+  const elTotEgr = document.getElementById('caja-total-egresos');
+  if (elTotIng) elTotIng.textContent = formatearMoneda(totalIngresos);
+  if (elTotEgr) elTotEgr.textContent = formatearMoneda(totalEgresos);
+
+  if (!hayMovimientosEnMes) {
+    tbodyMovs.innerHTML = `<tr><td colspan="5" style="text-align: center; padding: 20px; color: var(--text-muted);">No hay movimientos registrados en este periodo.</td></tr>`;
   }
 }
 
-// Eventos de Filtro independientes
 const fPeriodo = document.getElementById('filtro-periodo');
-if(fPeriodo) fPeriodo.addEventListener('change', procesarDashboard);
+if (fPeriodo) fPeriodo.addEventListener('change', procesarDashboard);
 
 const fCaja = document.getElementById('filtro-caja-periodo');
-if(fCaja) fCaja.addEventListener('change', procesarTablaFlujoCaja);
+if (fCaja) fCaja.addEventListener('change', procesarTablaFlujoCaja);
 
+function actualizarGrafica(datosAgrupados) {
+  const canvas = document.getElementById('ventasChart');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
 
-function actualizarGrafica(datosAgrupados, filtroTexto) {
-    const canvas = document.getElementById('ventasChart');
-    if(!canvas) return;
-    const ctx = canvas.getContext('2d');
-    
-    const etiquetas = Object.keys(datosAgrupados).sort();
-    const valores = etiquetas.map(k => datosAgrupados[k]);
+  const etiquetas = Object.keys(datosAgrupados).sort();
+  const valores = etiquetas.map(k => datosAgrupados[k]);
 
-    if (miGrafica) miGrafica.destroy();
+  if (miGrafica) miGrafica.destroy();
 
-    miGrafica = new Chart(ctx, {
-        type: 'line',
-        data: {
-            labels: etiquetas.length > 0 ? etiquetas : ['Sin datos'],
-            datasets: [{
-                label: 'Ventas Brutas ($)',
-                data: valores.length > 0 ? valores : [0],
-                borderColor: '#10b981',
-                backgroundColor: 'rgba(16, 185, 129, 0.1)',
-                borderWidth: 3,
-                tension: 0.4,
-                pointBackgroundColor: '#fff',
-                pointBorderColor: '#10b981',
-                pointBorderWidth: 2,
-                pointRadius: 4,
-                fill: true
-            }]
-        },
-        options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            plugins: {
-                legend: { display: false },
-                tooltip: { callbacks: { label: function(context) { return formatearMoneda(context.parsed.y); } } }
-            },
-            scales: {
-                y: { beginAtZero: true, ticks: { callback: function(value) { return '$' + (value / 1000) + 'k'; } }, grid: { color: '#e2e8f0', drawBorder: false } },
-                x: { grid: { display: false } }
-            }
-        }
-    });
+  miGrafica = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: etiquetas.length > 0 ? etiquetas : ['Sin datos'],
+      datasets: [{
+        label: 'Ventas Brutas ($)',
+        data: valores.length > 0 ? valores : [0],
+        borderColor: '#10b981',
+        backgroundColor: 'rgba(16, 185, 129, 0.1)',
+        borderWidth: 3,
+        tension: 0.4,
+        pointBackgroundColor: '#fff',
+        pointBorderColor: '#10b981',
+        pointBorderWidth: 2,
+        pointRadius: 4,
+        fill: true
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: { callbacks: { label: (context) => formatearMoneda(context.parsed.y) } }
+      },
+      scales: {
+        y: { beginAtZero: true, ticks: { callback: (value) => '$' + (value / 1000) + 'k' }, grid: { color: '#e2e8f0', drawBorder: false } },
+        x: { grid: { display: false } }
+      }
+    }
+  });
 }
 
 function formatearMoneda(valor) {
-  return new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 }).format(valor);
+  return new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 }).format(valor || 0);
 }
 
 // ==============================================================
-// LÓGICA DE REGISTRO DE MOVIMIENTOS (INGRESOS/EGRESOS)
+// REGISTRO Y ELIMINACIÓN DE MOVIMIENTOS (INGRESOS/EGRESOS)
 // ==============================================================
 window.abrirModalMovimiento = function() {
-    document.getElementById('form-movimiento').reset();
-    document.getElementById('modal-movimiento').style.display = 'flex';
-}
+  document.getElementById('form-movimiento').reset();
+  document.getElementById('modal-movimiento').style.display = 'flex';
+};
+
 window.cerrarModalMovimiento = function() {
-    document.getElementById('modal-movimiento').style.display = 'none';
-}
+  document.getElementById('modal-movimiento').style.display = 'none';
+};
 
 const inputValorMov = document.getElementById('mov-valor');
 if (inputValorMov) {
-    inputValorMov.addEventListener('input', function() {
-        let val = this.value.replace(/\D/g, ''); 
-        if(val) this.value = new Intl.NumberFormat('es-CO').format(val);
-    });
+  inputValorMov.addEventListener('input', function() {
+    let val = this.value.replace(/\D/g, '');
+    if (val) this.value = new Intl.NumberFormat('es-CO').format(val);
+  });
 }
 
 const formMov = document.getElementById('form-movimiento');
-if(formMov) {
-    formMov.addEventListener('submit', async (e) => {
-        e.preventDefault();
-        
-        if (!navigator.onLine) {
-            Swal.fire({ icon: 'error', title: 'Sin internet', text: 'No puedes guardar movimientos de caja sin conexión.', confirmButtonColor: '#e53935' });
-            return;
-        }
+if (formMov) {
+  formMov.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!navigator.onLine) {
+      Swal.fire({ icon: 'error', title: 'Sin internet', text: 'No puedes guardar movimientos de caja sin conexión.', confirmButtonColor: '#e53935' });
+      return;
+    }
 
-        const btn = document.getElementById('btn-guardar-mov');
-        btn.textContent = "Guardando..."; btn.disabled = true;
+    const btn = document.getElementById('btn-guardar-mov');
+    btn.textContent = "Guardando...";
+    btn.disabled = true;
 
-        try {
-            const tipo = document.querySelector('input[name="mov_tipo"]:checked').value;
-            const concepto = document.getElementById('mov-concepto').value;
-            const valor = Number(document.getElementById('mov-valor').value.replace(/\D/g, ''));
-            const fechaActual = new Date().toISOString();
+    try {
+      const tipo = document.querySelector('input[name="mov_tipo"]:checked').value;
+      const concepto = document.getElementById('mov-concepto').value;
+      const valor = Number(document.getElementById('mov-valor').value.replace(/\D/g, ''));
 
-            const nuevoMovimiento = {
-                tipo: tipo,
-                concepto: concepto,
-                valor: valor,
-                fecha: fechaActual
-            };
+      await set(push(dbRef(db, `negocios/${currentUID}/movimientos_caja`)), {
+        tipo: tipo,
+        concepto: concepto,
+        valor: valor,
+        fecha: new Date().toISOString()
+      });
 
-            await set(push(dbRef(db, `negocios/${currentUID}/movimientos_caja`)), nuevoMovimiento);
-            cerrarModalMovimiento();
-            Swal.fire({ icon: 'success', title: 'Movimiento Registrado', showConfirmButton: false, timer: 1500 });
-        } catch(error) {
-            Swal.fire({ icon: 'error', title: 'Error', text: 'No se pudo guardar el movimiento.', confirmButtonColor: '#ef4444' });
-        } finally {
-            btn.textContent = "Guardar"; btn.disabled = false;
-        }
-    });
+      cerrarModalMovimiento();
+      Swal.fire({ icon: 'success', title: 'Movimiento Registrado', showConfirmButton: false, timer: 1500 });
+    } catch (error) {
+      Swal.fire({ icon: 'error', title: 'Error', text: 'No se pudo guardar el movimiento.', confirmButtonColor: '#ef4444' });
+    } finally {
+      btn.textContent = "Guardar";
+      btn.disabled = false;
+    }
+  });
 }
 
 window.eliminarMovimiento = function(id) {
-    Swal.fire({
-      title: '¿Eliminar movimiento?',
-      text: "Esto afectará las ganancias del periodo.",
-      icon: 'warning',
-      showCancelButton: true,
-      confirmButtonColor: '#ef4444',
-      cancelButtonColor: '#64748b',
-      confirmButtonText: 'Sí, eliminar',
-      cancelButtonText: 'Cancelar'
-    }).then(async (result) => {
-      if (result.isConfirmed) {
-         try {
-             await remove(dbRef(db, `negocios/${currentUID}/movimientos_caja/${id}`));
-             Swal.fire({ icon: 'success', title: 'Eliminado', showConfirmButton: false, timer: 1200 });
-         } catch(e) {
-             Swal.fire({ icon: 'error', title: 'Error al eliminar' });
-         }
+  Swal.fire({
+    title: '¿Eliminar movimiento?',
+    text: "Esto afectará las ganancias y totales del periodo.",
+    icon: 'warning',
+    showCancelButton: true,
+    confirmButtonColor: '#ef4444',
+    cancelButtonColor: '#64748b',
+    confirmButtonText: 'Sí, eliminar',
+    cancelButtonText: 'Cancelar'
+  }).then(async (result) => {
+    if (result.isConfirmed) {
+      try {
+        await remove(dbRef(db, `negocios/${currentUID}/movimientos_caja/${id}`));
+        Swal.fire({ icon: 'success', title: 'Eliminado', showConfirmButton: false, timer: 1200 });
+      } catch (e) {
+        Swal.fire({ icon: 'error', title: 'Error al eliminar' });
       }
-    });
-}
+    }
+  });
+};
 
 // ==============================================================
 // FORMULARIO DE AJUSTES DEL NEGOCIO
 // ==============================================================
 const logoFile = document.getElementById('ajustes-logo-file');
-if(logoFile) {
-    logoFile.addEventListener('change', function(e) {
-      const file = e.target.files[0];
-      if (file) {
-        const reader = new FileReader();
-        reader.onload = function(event) {
-          const preview = document.getElementById('ajustes-logo-preview');
-          if (preview) { preview.src = event.target.result; preview.style.display = 'block'; preview.dataset.nuevo = "true"; }
-          const icon = document.getElementById('ajustes-logo-icon');
-          if (icon) icon.style.display = 'none';
-        }
-        reader.readAsDataURL(file);
-      }
-    });
+if (logoFile) {
+  logoFile.addEventListener('change', function(e) {
+    const file = e.target.files[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onload = function(event) {
+        const preview = document.getElementById('ajustes-logo-preview');
+        if (preview) { preview.src = event.target.result; preview.style.display = 'block'; preview.dataset.nuevo = "true"; }
+        const icon = document.getElementById('ajustes-logo-icon');
+        if (icon) icon.style.display = 'none';
+      };
+      reader.readAsDataURL(file);
+    }
+  });
 }
 
 const formAjustes = document.getElementById('form-ajustes');
-if(formAjustes) {
-    formAjustes.addEventListener('submit', async (e) => {
-        e.preventDefault();
-        if (!navigator.onLine) {
-            Swal.fire({ icon: 'error', title: 'Sin conexión', text: 'No puedes guardar los ajustes sin internet.', confirmButtonColor: '#e53935' });
-            return;
-        }
+if (formAjustes) {
+  formAjustes.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!navigator.onLine) {
+      Swal.fire({ icon: 'error', title: 'Sin conexión', text: 'No puedes guardar los ajustes sin internet.', confirmButtonColor: '#e53935' });
+      return;
+    }
 
-        const btn = document.getElementById('btn-guardar-ajustes');
-        btn.innerHTML = `<i class="fas fa-spinner fa-spin"></i> Guardando...`; btn.disabled = true;
+    const btn = document.getElementById('btn-guardar-ajustes');
+    btn.innerHTML = `<i class="fas fa-spinner fa-spin"></i> Guardando...`;
+    btn.disabled = true;
 
-        try {
-            let logoFinal = document.getElementById('ajustes-logo-preview').src;
-            if (logoFinal.includes(window.location.origin) && !document.getElementById('ajustes-logo-preview').dataset.nuevo) logoFinal = "";
+    try {
+      let logoFinal = document.getElementById('ajustes-logo-preview').src;
+      if (logoFinal.includes(window.location.origin) && !document.getElementById('ajustes-logo-preview').dataset.nuevo) logoFinal = "";
 
-            const perfilUpdates = {
-                nombre_comercial: document.getElementById('ajustes-nombre').value,
-                documento: document.getElementById('ajustes-nit').value,
-                propietario: document.getElementById('ajustes-propietario').value,
-                telefono: document.getElementById('ajustes-telefono').value,
-                direccion: document.getElementById('ajustes-direccion').value
-            };
-            if (logoFinal && logoFinal.startsWith('data:image')) perfilUpdates.logo = logoFinal;
+      const perfilUpdates = {
+        nombre_comercial: document.getElementById('ajustes-nombre').value,
+        documento: document.getElementById('ajustes-nit').value,
+        propietario: document.getElementById('ajustes-propietario').value,
+        telefono: document.getElementById('ajustes-telefono').value,
+        direccion: document.getElementById('ajustes-direccion').value
+      };
+      if (logoFinal && logoFinal.startsWith('data:image')) perfilUpdates.logo = logoFinal;
 
-            const legalUpdates = {
-                prefijo_documento: document.getElementById('ajustes-prefijo').value,
-                leyenda: document.getElementById('ajustes-leyenda').value
-            };
+      const legalUpdates = {
+        prefijo_documento: document.getElementById('ajustes-prefijo').value,
+        leyenda: document.getElementById('ajustes-leyenda').value
+      };
 
-            await update(dbRef(db, `negocios/${currentUID}/perfil`), perfilUpdates);
-            await update(dbRef(db, `negocios/${currentUID}/configuracion_legal`), legalUpdates);
-            Swal.fire({ icon: 'success', title: 'Ajustes Guardados', confirmButtonColor: '#10b981' });
-
-        } catch (error) {
-            Swal.fire({ icon: 'error', title: 'Error', text: 'No se pudieron guardar los ajustes.', confirmButtonColor: '#e53935' });
-        } finally {
-            btn.innerHTML = `<i class="fas fa-save"></i> Guardar Cambios`; btn.disabled = false;
-        }
-    });
+      await update(dbRef(db, `negocios/${currentUID}/perfil`), perfilUpdates);
+      await update(dbRef(db, `negocios/${currentUID}/configuracion_legal`), legalUpdates);
+      Swal.fire({ icon: 'success', title: 'Ajustes Guardados', confirmButtonColor: '#10b981' });
+    } catch (error) {
+      Swal.fire({ icon: 'error', title: 'Error', text: 'No se pudieron guardar los ajustes.', confirmButtonColor: '#e53935' });
+    } finally {
+      btn.innerHTML = `<i class="fas fa-save"></i> Guardar Cambios`;
+      btn.disabled = false;
+    }
+  });
 }
 
-window.cerrarSesion = function(e) { 
-  if(e) e.preventDefault(); 
-  Swal.fire({ title: '¿Cerrar sesión?', icon: 'question', showCancelButton: true, confirmButtonColor: '#ef4444', cancelButtonColor: '#64748b', confirmButtonText: 'Sí, salir' }).then((result) => { if (result.isConfirmed) signOut(auth).then(() => window.location.replace('/')); });
-}
+window.cerrarSesion = function(e) {
+  if (e) e.preventDefault();
+  Swal.fire({
+    title: '¿Cerrar sesión?',
+    icon: 'question',
+    showCancelButton: true,
+    confirmButtonColor: '#ef4444',
+    cancelButtonColor: '#64748b',
+    confirmButtonText: 'Sí, salir'
+  }).then((result) => {
+    if (result.isConfirmed) signOut(auth).then(() => window.location.replace('/'));
+  });
+};
