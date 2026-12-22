@@ -271,9 +271,9 @@ function procesarDashboard() {
       totalCostoVentas += costoTotalItems;
       gananciaSoloVentas += (totalVentaNum - costoTotalItems);
 
-      const etiquetaDia = `${partesFecha[2]}/${partesFecha[1]}`;
-      if (!resumenPorFecha[etiquetaDia]) resumenPorFecha[etiquetaDia] = 0;
-      resumenPorFecha[etiquetaDia] += totalVentaNum;
+      const claveFecha = venta.fecha_filtro;
+      if (!resumenPorFecha[claveFecha]) resumenPorFecha[claveFecha] = 0;
+      resumenPorFecha[claveFecha] += totalVentaNum;
     }
   });
 
@@ -287,6 +287,7 @@ function procesarDashboard() {
   // 2. Ganancia Neta = Ganancia de ventas + Ingresos extra - Egresos del periodo
   gananciaNeta = gananciaSoloVentas;
   movimientosCaja.forEach(mov => {
+    if (mov.es_abono_fiado) return; // Ya se contabilizó en la venta original
     const fechaMovObj = new Date(mov.fecha);
     if (fechaMovObj >= inicio && fechaMovObj <= fin) {
       if (mov.tipo === 'egreso') gananciaNeta -= Number(mov.valor) || 0;
@@ -490,6 +491,7 @@ window.registrarAbonoFiado = async function(idVenta) {
     if (formValues.sumarCaja) {
       await set(push(dbRef(db, `negocios/${currentUID}/movimientos_caja`)), {
         tipo: 'ingreso',
+        es_abono_fiado: true,
         concepto: `Abono fiado: ${venta.cliente} (${venta.comprobante || ''})${formValues.nota ? ' - ' + formValues.nota : ''}`,
         valor: formValues.monto,
         fecha: new Date().toISOString()
@@ -642,8 +644,12 @@ function actualizarGrafica(datosAgrupados) {
   if (!canvas) return;
   const ctx = canvas.getContext('2d');
 
-  const etiquetas = Object.keys(datosAgrupados).sort();
-  const valores = etiquetas.map(k => datosAgrupados[k]);
+  const clavesOrdenadas = Object.keys(datosAgrupados).sort();
+  const etiquetas = clavesOrdenadas.map(k => {
+    const p = k.split('-');
+    return p.length === 3 ? `${p[2]}/${p[1]}` : k;
+  });
+  const valores = clavesOrdenadas.map(k => datosAgrupados[k]);
 
   if (miGrafica) miGrafica.destroy();
 

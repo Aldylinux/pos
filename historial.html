@@ -17,7 +17,7 @@
   <!-- LIBRERÍA SWEETALERT2 PARA ALERTAS BONITAS -->
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
   
-  <link rel="stylesheet" href="style.css?v=27">
+  <link rel="stylesheet" href="style.css?v=36
   <style>
     .data-table { width: 100%; border-collapse: collapse; background: var(--bg-panel); border-radius: 10px; overflow: hidden; box-shadow: 0 4px 6px rgba(0,0,0,0.02); }
     .data-table th, .data-table td { padding: 15px; text-align: left; border-bottom: 1px solid var(--border-color); }
@@ -64,11 +64,11 @@
             </div>
           </div>
 
-          <div class="profile-action-btn" onclick="window.descargarApp()">
-            <span><i class="fas fa-desktop" style="margin-right: 10px;"></i> POS para Windows</span>
-            <i class="fas fa-download"></i>
+          <div class="profile-action-btn" onclick="window.descargarApp()" style="color: #0284c7;">
+            <span><i class="fas fa-download" style="margin-right: 10px;"></i> Instalar App (PC/Móvil)</span>
           </div>
         </div>
+      </div>
     </div>
   </header>
 
@@ -200,9 +200,38 @@
       badge.style.color = '#dc2626';
     }
   };
+
+  let deferredPrompt;
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    deferredPrompt = e;
+  });
+
+  window.descargarApp = async function() {
+    const profDrop = document.getElementById('profile-dropdown');
+    if (profDrop) profDrop.classList.remove('active');
+    if (deferredPrompt) {
+      deferredPrompt.prompt();
+      await deferredPrompt.userChoice;
+      deferredPrompt = null;
+    } else if (window.Swal) {
+      Swal.fire({
+        icon: 'info',
+        title: 'Instalación Manual',
+        html: '<b>En PC (Chrome/Edge):</b> Clic en el ícono de instalar en la barra de direcciones.<br><br><b>En Android:</b> Toca los 3 puntitos y elige "Instalar aplicación".',
+        confirmButtonColor: '#0ea5e9'
+      });
+    }
+  };
+
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('/sw.js').catch(() => {});
+    });
+  }
 </script>
 
   <!-- OJO AL ARCHIVO JS: DEBE LLAMARSE app_historial.js -->
-  <script type="module" src="app_historial.js?v=27"></script>
+  <script type="module" src="app_historial.js?v=36.0"></script>
 </body>
 </html>

@@ -1,7 +1,6 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
 import { getAuth, onAuthStateChanged, signOut, setPersistence, browserLocalPersistence } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
-import { getDatabase, ref as dbRef, onValue, set, remove, push, get } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
-
+import { getDatabase, ref as dbRef, onValue, set, update, remove, push, get } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
 const firebaseConfig = {
   apiKey: "AIzaSyAp6jTYjesCK55QFi-fk-T-f5ENBAbp5iY",
   authDomain: "premium-pos-5257d.firebaseapp.com",
@@ -224,7 +223,7 @@ document.getElementById('form-producto').addEventListener('submit', async (e) =>
     };
 
     if (id) {
-      await set(dbRef(db, `negocios/${currentUID}/inventario/${id}`), nuevoProducto);
+      await update(dbRef(db, `negocios/${currentUID}/inventario/${id}`), nuevoProducto);
     } else {
       await push(dbRef(db, `negocios/${currentUID}/inventario`), nuevoProducto);
     }

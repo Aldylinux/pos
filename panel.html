@@ -17,7 +17,7 @@
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   
-  <link rel="stylesheet" href="style.css?v=35.0">
+  <link rel="stylesheet" href="style.css?v=36.0">
 </head>
 <body>
 
@@ -541,11 +541,11 @@
 
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js').catch(() => {});
+        navigator.serviceWorker.register('/sw.js').catch(() => {});
       });
     }
   </script>
 
-  <script type="module" src="app_panel.js?v=35.0"></script>
+  <script type="module" src="app_panel.js?v=36.0"></script>
 </body>
 </html>

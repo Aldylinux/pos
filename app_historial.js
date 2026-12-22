@@ -29,7 +29,9 @@ let comercioActivoParaPDF = {};
 let ventaActivaParaCompartir = null; 
 
 const inputFecha = document.getElementById('filtro-fecha');
-if (inputFecha) inputFecha.value = new Date().toISOString().split('T')[0];
+const hoyLocal = new Date();
+const fechaHoyCol = `${hoyLocal.getFullYear()}-${String(hoyLocal.getMonth() + 1).padStart(2, '0')}-${String(hoyLocal.getDate()).padStart(2, '0')}`;
+if (inputFecha) inputFecha.value = fechaHoyCol;
 
 setPersistence(auth, browserLocalPersistence).then(() => {
   onAuthStateChanged(auth, (user) => {
@@ -81,7 +83,7 @@ function cargarHistorial() {
 }
 
 function renderizarTablaYCuadre() {
-  const fechaSeleccionada = document.getElementById('filtro-fecha') ? document.getElementById('filtro-fecha').value : new Date().toISOString().split('T')[0];
+  const fechaSeleccionada = document.getElementById('filtro-fecha') ? document.getElementById('filtro-fecha').value : fechaHoyCol;
   const tabla = document.getElementById('tabla-historial');
   if(!tabla) return;
   
@@ -221,6 +223,13 @@ function construirHTMLFacturaPDF(venta) {
     seccionCredito = `
       <p style="margin: 5px 0; font-size: 14px; color: #333;"><strong>Cuota Inicial (Abono):</strong> ${formatearMoneda(venta.cuota_inicial)}</p>
       <p style="margin: 5px 0; font-size: 14px; color: #ea580c; font-weight: bold;">Saldo a Financiar: ${formatearMoneda(venta.total_venta - venta.cuota_inicial)}</p>
+    `;
+  } else if (venta.metodo_pago === 'Fiado') {
+    const abonado = Number(venta.total_abonado) || 0;
+    const saldo = typeof venta.saldo_pendiente === 'number' ? venta.saldo_pendiente : Math.max(0, (Number(venta.total_venta) || 0) - abonado);
+    seccionCredito = `
+      <p style="margin: 5px 0; font-size: 14px; color: #333;"><strong>Total Abonado:</strong> ${formatearMoneda(abonado)}</p>
+      <p style="margin: 5px 0; font-size: 14px; color: #ea580c; font-weight: bold;">Saldo Pendiente: ${formatearMoneda(saldo)}</p>
     `;
   }
 

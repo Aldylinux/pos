@@ -864,8 +864,13 @@ window.procesarCobro = async function() {
 
   const fechaObj = new Date();
   const fechaCompleta = fechaObj.toLocaleString('es-CO');
-  const fechaFiltro = fechaObj.toISOString().split('T')[0]; 
-  const comprobanteCompleto = `${comercioActivo.prefijo}-${numComprobante}`;
+  // Fecha local de Colombia (evita que después de las 7 PM pase al día siguiente)
+  const anio = fechaObj.getFullYear();
+  const mes = String(fechaObj.getMonth() + 1).padStart(2, '0');
+  const dia = String(fechaObj.getDate()).padStart(2, '0');
+  const fechaFiltro = `${anio}-${mes}-${dia}`;
+
+  const comprobanteCompleto = `${comercioActivo.prefijo || 'POS'}-${numComprobante}`;
 
   let totalAContabilizar = totalGlobalVenta;
   if (metodoPago === 'Plataforma (Crédito)') totalAContabilizar = cuotaInicial;
@@ -935,11 +940,6 @@ window.procesarCobro = async function() {
     </html>
   `;
 
-  const ventanaImpresion = window.open('', '_blank', 'width=300,height=500');
-  ventanaImpresion.document.write(contenidoTiquete);
-  ventanaImpresion.document.close();
-  setTimeout(() => { ventanaImpresion.print(); ventanaImpresion.close(); }, 800);
-
   const registroVenta = {
     comprobante: comprobanteCompleto,
     fecha_hora: fechaCompleta,
@@ -965,28 +965,45 @@ window.procesarCobro = async function() {
       : [];
   }
 
+  // 1. PRIMERO GUARDAMOS EN FIREBASE (o cola offline)
+  const carritoCopia = [...carrito];
   if (navigator.onLine) {
     try {
       const updates = {};
-      carrito.forEach(item => {
+      carritoCopia.forEach(item => {
         const prodBase = productosReales.find(p => p.id === item.id);
         if (prodBase) updates[`negocios/${currentUID}/inventario/${item.id}/stock`] = prodBase.stock;
       });
       await update(ref(db), updates);
       await set(push(ref(db, `negocios/${currentUID}/historial`)), registroVenta);
     } catch (error) { 
-      guardarVentaOffline(registroVenta, carrito);
+      guardarVentaOffline(registroVenta, carritoCopia);
     }
   } else {
-    guardarVentaOffline(registroVenta, carrito);
+    guardarVentaOffline(registroVenta, carritoCopia);
   }
 
+  // 2. DESPUÉS INTENTAMOS IMPRIMIR SIN BLOQUEAR EL SISTEMA
+  try {
+    const ventanaImpresion = window.open('', '_blank', 'width=300,height=500');
+    if (ventanaImpresion) {
+      ventanaImpresion.document.write(contenidoTiquete);
+      ventanaImpresion.document.close();
+      setTimeout(() => { ventanaImpresion.print(); ventanaImpresion.close(); }, 800);
+    }
+  } catch (err) {
+    console.warn("Ventana de impresión bloqueada:", err);
+  }
+
+  // 3. LIMPIAR CARRITO Y RESTAURAR MÉTODO DE PAGO
   window.vaciarCarrito();
   window.cerrarModalPago();
   document.getElementById('cuota-inicial').value = '';
   document.getElementById('abono-plataforma').value = '';
   const fiadoEl = document.getElementById('fiado-abono-inicial');
   if (fiadoEl) fiadoEl.value = '';
+  document.getElementById('metodo-pago-venta').value = 'Efectivo';
+  window.toggleCreditFields();
 }
 
 function guardarVentaOffline(venta, carritoActual) {
