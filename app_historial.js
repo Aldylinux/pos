@@ -254,7 +254,7 @@ function construirHTMLFacturaPDF(venta) {
       
       <div style="display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 3px solid #ea580c; padding-bottom: 20px; margin-bottom: 30px;">
         <div style="display: flex; align-items: center; gap: 20px;">
-          <img src="logo.png" alt="Logo" style="width: 100px; height: 100px; object-fit: contain;">
+          <img src="/img/logo.png" alt="Logo" style="width: 100px; height: 100px; object-fit: contain;">
           <div>
             <h1 style="color: #6b21a8; margin: 0; font-size: 32px; text-transform: uppercase; letter-spacing: 1px;">${negocio.nombre_comercial}</h1>
             <p style="margin: 8px 0 0 0; font-size: 14px; color: #555; line-height: 1.5;">
