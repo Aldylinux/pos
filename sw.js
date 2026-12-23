@@ -1,4 +1,4 @@
-const CACHE_NAME = 'premium-pos-v38';
+const CACHE_NAME = 'premium-pos-v39';
 
 const urlsToCache = [
   '/',
@@ -7,9 +7,10 @@ const urlsToCache = [
   '/historial',
   '/panel',
   '/manifest.json',
-  '/logo.png',
-  '/icon-192.png',
-  '/icon-512.png',
+  '/img/logo.png',
+  '/img/icon-192.png',
+  '/img/icon-512.png',
+  '/img/qr-nequi.png',
   '/iconos/panel.png',
   '/iconos/pos.png',
   '/iconos/inventario.png',
