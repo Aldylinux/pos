@@ -17,7 +17,7 @@
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   
-  <link rel="stylesheet" href="style.css?v=36.0">
+  <link rel="stylesheet" href="style.css?v=37.0">
 </head>
 <body>
 
@@ -72,7 +72,7 @@
 
     <main class="main-content" style="padding-right: 25px;">
       
-      <!-- 3 PESTAÑAS CORREGIDAS (NO SE RECORTAN) -->
+      <!-- 3 PESTAÑAS -->
       <div class="panel-tabs">
         <button class="tab-btn active" onclick="cambiarPestana('resumen', this)"><i class="fas fa-chart-line"></i> Resumen del Negocio</button>
         <button class="tab-btn" onclick="cambiarPestana('caja', this)"><i class="fas fa-exchange-alt"></i> Flujo de Caja</button>
@@ -86,7 +86,10 @@
             <h2>Dashboard Financiero</h2>
             <p>Métricas clave de tu operación</p>
           </div>
-          <div class="filtro-mes">
+          <div class="dashboard-top-actions">
+            <button id="btn-abrir-cierre-caja" class="btn-cierre-caja" onclick="abrirModalCierreCaja()">
+              <i class="fas fa-cash-register"></i> Cierre de Caja
+            </button>
             <select id="filtro-periodo" class="search-box" style="padding: 10px; border-radius: 8px; border: 1px solid var(--border-color); background: var(--input-bg); color: var(--text-dark); cursor: pointer;">
               <option value="esta_semana">Esta Semana (Gráfica Limpia)</option>
               <option value="este_mes" selected>Mes Actual</option>
@@ -98,7 +101,6 @@
 
         <!-- 8 TARJETAS (2 FILAS DE 4) -->
         <div class="dashboard-grid">
-          <!-- FILA 1 -->
           <div class="dash-card">
             <div class="dash-icon"><i class="fas fa-wallet"></i></div>
             <div class="dash-info">
@@ -135,7 +137,6 @@
             </div>
           </div>
 
-          <!-- FILA 2 (NUEVAS MÉTRICAS INTERACTIVAS) -->
           <div class="dash-card clickable" onclick="abrirModalDetalleVentas()" title="Clic para ver el detalle de productos vendidos y su ganancia">
             <div class="dash-icon" style="color: #059669; background: #d1fae5;"><i class="fas fa-coins"></i></div>
             <div class="dash-info">
@@ -210,7 +211,6 @@
             <button class="btn-principal" onclick="abrirModalMovimiento()" style="padding: 10px 15px; font-size: 13px;"><i class="fas fa-plus"></i> Registrar Movimiento</button>
           </div>
 
-          <!-- TOTAL INGRESOS Y TOTAL EGRESOS DINÁMICOS -->
           <div class="caja-totales-grid">
             <div class="caja-total-card ingresos">
               <div>
@@ -233,7 +233,7 @@
               <thead>
                 <tr>
                   <th>Fecha</th>
-                  <th>Tipo</th>
+                  <th>Tipo / Medio</th>
                   <th>Concepto / Descripción</th>
                   <th style="text-align: right;">Valor</th>
                   <th style="text-align: center;">Acciones</th>
@@ -324,17 +324,139 @@
     </main>
   </div>
 
-  <!-- MODAL 1: REGISTRAR MOVIMIENTO (INGRESO/EGRESO) -->
-  <div class="modal-overlay" id="modal-movimiento" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); justify-content: center; align-items: center; z-index: 2000;">
-    <div class="modal" style="background: var(--bg-panel); padding: 30px; border-radius: 12px; width: 100%; max-width: 450px; box-shadow: 0 20px 40px rgba(0,0,0,0.2);">
-      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+  <!-- MODAL: CIERRE DE CAJA DIARIO -->
+  <div class="modal-overlay" id="modal-cierre-caja" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.65); justify-content: center; align-items: center; z-index: 2500; padding: 12px;">
+    <div class="modal" style="background: var(--bg-panel); padding: 24px; border-radius: 14px; width: 100%; max-width: 860px; max-height: 92vh; display: flex; flex-direction: column; box-shadow: 0 20px 45px rgba(0,0,0,0.28);">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+        <div>
+          <h3 style="color: var(--text-dark); margin: 0; font-size: 19px;"><i class="fas fa-cash-register" style="color: #0ea5e9;"></i> Cierre de Caja Diario</h3>
+          <p style="font-size: 12px; color: var(--text-muted); margin: 3px 0 0 0;">Verifica efectivo físico, transferencias y registra ajustes si falta o sobra dinero</p>
+        </div>
+        <button type="button" onclick="cerrarModalCierreCaja()" style="background: none; border: none; font-size: 26px; color: var(--text-muted); cursor: pointer;">&times;</button>
+      </div>
+
+      <div class="cierre-subtabs">
+        <button type="button" id="btn-cierre-tab-hoy" class="cierre-subtab-btn active" onclick="cambiarSubtabCierre('hoy')"><i class="fas fa-calculator"></i> Hacer Cierre</button>
+        <button type="button" id="btn-cierre-tab-historial" class="cierre-subtab-btn" onclick="cambiarSubtabCierre('historial')"><i class="fas fa-history"></i> Historial de Cierres</button>
+      </div>
+
+      <!-- SUBPESTAÑA 1: HACER CIERRE -->
+      <div id="cierre-vista-hoy" style="overflow-y: auto; flex: 1; padding-right: 4px;">
+        <div style="display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 12px; margin-bottom: 15px;">
+          <div style="display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap;">
+            <div>
+              <label style="font-size: 11px; color: var(--text-muted); display: block; margin-bottom: 4px; font-weight: 600;">Fecha del cierre</label>
+              <input type="date" id="cierre-fecha" class="modal-input" style="width: 170px; padding: 8px 10px;">
+            </div>
+            <div>
+              <label style="font-size: 11px; color: var(--text-muted); display: block; margin-bottom: 4px; font-weight: 600;">Base inicial en caja ($)</label>
+              <input type="text" id="cierre-base-inicial" class="modal-input" placeholder="0" style="width: 165px; padding: 8px 10px; font-weight: 700;">
+            </div>
+          </div>
+          <div id="cierre-estado-dia"></div>
+        </div>
+
+        <!-- RESUMEN ESPERADO POR EL SISTEMA -->
+        <div class="cierre-grid-2">
+          <div class="cierre-box efectivo">
+            <div class="cierre-box-header">
+              <span><i class="fas fa-money-bill-wave" style="color: #16a34a;"></i> Debe haber en Efectivo</span>
+            </div>
+            <div class="cierre-box-total" id="cierre-esp-efectivo">$0</div>
+            <div class="cierre-desglose" id="cierre-det-efectivo"></div>
+          </div>
+
+          <div class="cierre-box transferencia">
+            <div class="cierre-box-header">
+              <span><i class="fas fa-university" style="color: #0284c7;"></i> Debe haber en Transferencia</span>
+            </div>
+            <div class="cierre-box-total" id="cierre-esp-transf">$0</div>
+            <div class="cierre-desglose" id="cierre-det-transf"></div>
+          </div>
+        </div>
+
+        <!-- BARRA TOTAL DEL DÍA + BOTONES RÁPIDOS DE INGRESO/EGRESO -->
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; background: var(--input-bg); border: 1px solid var(--border-color); border-radius: 10px; padding: 12px 16px; margin-bottom: 16px;">
+          <div>
+            <small style="color: var(--text-muted); font-size: 11px; text-transform: uppercase; font-weight: 700; display: block;">Total esperado del día (Efectivo + Transferencia)</small>
+            <strong id="cierre-esp-total" style="font-size: 20px; color: var(--text-dark);">$0</strong>
+          </div>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+            <button type="button" class="btn-ajuste-rapido ingreso" onclick="abrirMovimientoDesdeCierre('ingreso', 0, 'efectivo')">
+              <i class="fas fa-plus-circle"></i> Registrar Ingreso
+            </button>
+            <button type="button" class="btn-ajuste-rapido egreso" onclick="abrirMovimientoDesdeCierre('egreso', 0, 'efectivo')">
+              <i class="fas fa-minus-circle"></i> Registrar Egreso
+            </button>
+          </div>
+        </div>
+
+        <!-- ARQUEO / CONTEO REAL -->
+        <div style="margin-bottom: 14px;">
+          <h4 style="font-size: 13px; color: var(--text-dark); margin-bottom: 10px;"><i class="fas fa-check-double" style="color: #0ea5e9;"></i> Verificación Real (Lo que contaste hoy)</h4>
+          <div class="cierre-grid-2" style="margin-bottom: 0;">
+            <div>
+              <label style="font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 5px;">Efectivo contado en caja ($)</label>
+              <input type="text" id="cierre-real-efectivo" class="modal-input" placeholder="Escribe cuánto efectivo hay..." style="font-size: 16px; font-weight: 700;">
+            </div>
+            <div>
+              <label style="font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 5px;">Transferencias verificadas (Nequi/Banco $)</label>
+              <input type="text" id="cierre-real-transf" class="modal-input" placeholder="Escribe cuánto llegó por transferencia..." style="font-size: 16px; font-weight: 700;">
+            </div>
+          </div>
+        </div>
+
+        <!-- RESULTADO DEL CUADRE Y BOTONES DE AJUSTE AUTOMÁTICO -->
+        <div id="cierre-cuadre-box" class="cierre-cuadre-box" style="display: none;"></div>
+
+        <!-- OBSERVACIONES Y BOTÓN GUARDAR -->
+        <div style="margin-bottom: 16px;">
+          <label style="font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 5px;">Observaciones del cierre (Opcional)</label>
+          <textarea id="cierre-observaciones" class="modal-input" placeholder="Ej: Todo cuadrado, se dejó base de $50.000 para mañana..." style="height: 55px; resize: vertical;"></textarea>
+        </div>
+
+        <div style="display: flex; justify-content: flex-end; gap: 10px; border-top: 1px solid var(--border-color); padding-top: 14px;">
+          <button type="button" onclick="cerrarModalCierreCaja()" class="btn-secundario" style="padding: 10px 18px;">Cerrar</button>
+          <button type="button" id="btn-guardar-cierre" onclick="guardarCierreCaja()" class="btn-principal" style="padding: 10px 22px; background: #10b981;">
+            <i class="fas fa-lock"></i> Confirmar y Guardar Cierre
+          </button>
+        </div>
+      </div>
+
+      <!-- SUBPESTAÑA 2: HISTORIAL DE CIERRES -->
+      <div id="cierre-vista-historial" style="display: none; overflow-y: auto; flex: 1;">
+        <div class="table-responsive">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Fecha</th>
+                <th style="text-align: right;">Esperado (Ef / Tr)</th>
+                <th style="text-align: right;">Contado (Ef / Tr)</th>
+                <th style="text-align: center;">Estado</th>
+                <th>Notas</th>
+                <th style="text-align: center;">Acción</th>
+              </tr>
+            </thead>
+            <tbody id="tabla-cierres">
+              <tr><td colspan="6" style="text-align: center; padding: 20px; color: var(--text-muted);">No hay cierres guardados todavía.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 1: REGISTRAR MOVIMIENTO (z-index 3000 para abrir sobre Cierre de Caja) -->
+  <div class="modal-overlay" id="modal-movimiento" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.65); justify-content: center; align-items: center; z-index: 3000;">
+    <div class="modal" style="background: var(--bg-panel); padding: 30px; border-radius: 12px; width: 100%; max-width: 460px; box-shadow: 0 20px 40px rgba(0,0,0,0.25);">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px;">
         <h3 style="color: var(--text-dark); margin: 0; font-size: 18px;"><i class="fas fa-hand-holding-usd" style="color: #10b981;"></i> Registrar Movimiento</h3>
         <button type="button" onclick="cerrarModalMovimiento()" style="background: none; border: none; font-size: 24px; color: var(--text-muted); cursor: pointer;">&times;</button>
       </div>
       
       <form id="form-movimiento">
         <input type="hidden" id="mov-id">
-        <div class="form-group" style="margin-bottom: 15px;">
+        <div class="form-group" style="margin-bottom: 14px;">
           <label style="font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 5px;">Tipo de Movimiento</label>
           <div style="display: flex; gap: 10px;">
             <label style="flex: 1; padding: 10px; border: 1px solid var(--border-color); border-radius: 8px; text-align: center; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px;">
@@ -346,12 +468,24 @@
           </div>
         </div>
 
-        <div class="form-group" style="margin-bottom: 15px;">
-          <label style="font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 5px;">Concepto / Descripción <span style="color: #ef4444;">*</span></label>
-          <input type="text" id="mov-concepto" class="modal-input" placeholder="Ej: Pago de internet, Venta de estuche viejo..." required>
+        <div class="form-group" style="margin-bottom: 14px;">
+          <label style="font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 5px;">Medio de Dinero</label>
+          <div style="display: flex; gap: 10px;">
+            <label style="flex: 1; padding: 9px; border: 1px solid var(--border-color); border-radius: 8px; text-align: center; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 13px;">
+              <input type="radio" name="mov_metodo" value="efectivo" checked style="width: auto;"> <span><i class="fas fa-money-bill-wave" style="color: #16a34a;"></i> Efectivo</span>
+            </label>
+            <label style="flex: 1; padding: 9px; border: 1px solid var(--border-color); border-radius: 8px; text-align: center; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 13px;">
+              <input type="radio" name="mov_metodo" value="transferencia" style="width: auto;"> <span><i class="fas fa-university" style="color: #0284c7;"></i> Transferencia</span>
+            </label>
+          </div>
         </div>
 
-        <div class="form-group" style="margin-bottom: 25px;">
+        <div class="form-group" style="margin-bottom: 14px;">
+          <label style="font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 5px;">Concepto / Descripción <span style="color: #ef4444;">*</span></label>
+          <input type="text" id="mov-concepto" class="modal-input" placeholder="Ej: Pago de internet, Almuerzo, Arreglo extra..." required>
+        </div>
+
+        <div class="form-group" style="margin-bottom: 22px;">
           <label style="font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 5px;">Valor en Dinero ($) <span style="color: #ef4444;">*</span></label>
           <input type="text" id="mov-valor" class="modal-input" placeholder="0" required style="font-size: 18px; font-weight: bold;">
         </div>
@@ -515,7 +649,6 @@
       if (btnEl) btnEl.classList.add('active');
     };
 
-    // Instalador PWA
     let deferredPrompt;
     window.addEventListener('beforeinstallprompt', (e) => {
       e.preventDefault();
@@ -546,6 +679,6 @@
     }
   </script>
 
-  <script type="module" src="app_panel.js?v=36.0"></script>
+  <script type="module" src="app_panel.js?v=37.0"></script>
 </body>
 </html>

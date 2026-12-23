@@ -24,10 +24,25 @@ let currentUID = null;
 let initialLoad = true;
 let historialGlobal = [];
 let movimientosCaja = [];
+let cierresCaja = {};
 let inventarioBase = {};
 let detalleProductosPeriodo = [];
 let resumenVentasPeriodo = { totalVendido: 0, totalCosto: 0, totalGanancia: 0 };
 let miGrafica = null;
+let cierreCalculadoActual = null;
+let fechaMovimientoForzada = null;
+
+function obtenerFechaLocalYYYYMMDD(fechaInput = new Date()) {
+  const d = fechaInput instanceof Date ? fechaInput : new Date(fechaInput);
+  if (isNaN(d.getTime())) return '';
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+function leerNumeroInput(id) {
+  const el = document.getElementById(id);
+  if (!el) return 0;
+  return Number(String(el.value).replace(/\D/g, '')) || 0;
+}
 
 setPersistence(auth, browserLocalPersistence).then(() => {
   onAuthStateChanged(auth, (user) => {
@@ -94,6 +109,15 @@ function cargarDatosCompletos() {
     procesarDashboard();
   });
 
+  onValue(dbRef(db, `negocios/${currentUID}/cierres_caja`), (snapshot) => {
+    cierresCaja = snapshot.exists() ? snapshot.val() : {};
+    actualizarBotonEstadoCierre();
+    if (document.getElementById('modal-cierre-caja')?.style.display === 'flex') {
+      calcularCierreCaja(false);
+      renderizarHistorialCierres();
+    }
+  });
+
   const ventasRef = dbRef(db, `negocios/${currentUID}/historial`);
   const movRef = dbRef(db, `negocios/${currentUID}/movimientos_caja`);
 
@@ -123,6 +147,22 @@ function actualizarAmbasPestanas() {
   procesarTablaFlujoCaja();
   if (document.getElementById('modal-fiados')?.style.display === 'flex') {
     window.renderizarTablaFiados();
+  }
+  if (document.getElementById('modal-cierre-caja')?.style.display === 'flex') {
+    calcularCierreCaja(false);
+  }
+}
+
+function actualizarBotonEstadoCierre() {
+  const btn = document.getElementById('btn-abrir-cierre-caja');
+  if (!btn) return;
+  const hoy = obtenerFechaLocalYYYYMMDD(new Date());
+  if (cierresCaja[hoy]) {
+    btn.classList.add('cerrado');
+    btn.innerHTML = `<i class="fas fa-check-circle"></i> Caja Cerrada Hoy`;
+  } else {
+    btn.classList.remove('cerrado');
+    btn.innerHTML = `<i class="fas fa-cash-register"></i> Cierre de Caja`;
   }
 }
 
@@ -210,9 +250,7 @@ function procesarDashboard() {
   const resumenPorFecha = {};
   const mapaProductos = {};
 
-  // 1. Ventas del periodo + Fiados históricos pendientes
   historialGlobal.forEach(venta => {
-    // Fiados siempre suman toda la deuda activa sin importar el mes
     if (venta.metodo_pago === 'Fiado') {
       const saldo = obtenerSaldoFiado(venta);
       if (saldo > 0) {
@@ -248,7 +286,6 @@ function procesarDashboard() {
           const costoItemTotal = costoUnitario * cant;
           costoTotalItems += costoItemTotal;
 
-          // Agrupar por producto + precio de salida para el modal de detalle
           const clave = `${item.id || item.nombre}_${precioSalida}_${costoUnitario}`;
           if (!mapaProductos[clave]) {
             mapaProductos[clave] = {
@@ -284,10 +321,9 @@ function procesarDashboard() {
     totalGanancia: gananciaSoloVentas
   };
 
-  // 2. Ganancia Neta = Ganancia de ventas + Ingresos extra - Egresos del periodo
   gananciaNeta = gananciaSoloVentas;
   movimientosCaja.forEach(mov => {
-    if (mov.es_abono_fiado) return; // Ya se contabilizó en la venta original
+    if (mov.es_abono_fiado) return;
     const fechaMovObj = new Date(mov.fecha);
     if (fechaMovObj >= inicio && fechaMovObj <= fin) {
       if (mov.tipo === 'egreso') gananciaNeta -= Number(mov.valor) || 0;
@@ -295,7 +331,6 @@ function procesarDashboard() {
     }
   });
 
-  // 3. Pintar tarjetas
   document.getElementById('dash-ventas').textContent = formatearMoneda(ventasTotales);
   document.getElementById('dash-ganancia').textContent = formatearMoneda(gananciaNeta);
   document.getElementById('dash-creditos').textContent = formatearMoneda(cuentasPorCobrar);
@@ -311,6 +346,440 @@ function procesarDashboard() {
 
   actualizarGrafica(resumenPorFecha);
 }
+
+// ==============================================================
+// MÓDULO DE CIERRE DE CAJA DIARIO
+// ==============================================================
+window.abrirModalCierreCaja = function() {
+  const inputFecha = document.getElementById('cierre-fecha');
+  const hoy = obtenerFechaLocalYYYYMMDD(new Date());
+  if (inputFecha) inputFecha.value = hoy;
+
+  window.cambiarSubtabCierre('hoy');
+  cargarCierreDeFecha(hoy);
+  renderizarHistorialCierres();
+  document.getElementById('modal-cierre-caja').style.display = 'flex';
+};
+
+window.cerrarModalCierreCaja = function() {
+  document.getElementById('modal-cierre-caja').style.display = 'none';
+};
+
+window.cambiarSubtabCierre = function(vista) {
+  const vistaHoy = document.getElementById('cierre-vista-hoy');
+  const vistaHist = document.getElementById('cierre-vista-historial');
+  const btnHoy = document.getElementById('btn-cierre-tab-hoy');
+  const btnHist = document.getElementById('btn-cierre-tab-historial');
+
+  if (vista === 'hoy') {
+    if (vistaHoy) vistaHoy.style.display = 'block';
+    if (vistaHist) vistaHist.style.display = 'none';
+    if (btnHoy) btnHoy.classList.add('active');
+    if (btnHist) btnHist.classList.remove('active');
+  } else {
+    if (vistaHoy) vistaHoy.style.display = 'none';
+    if (vistaHist) vistaHist.style.display = 'block';
+    if (btnHoy) btnHoy.classList.remove('active');
+    if (btnHist) btnHist.classList.add('active');
+    renderizarHistorialCierres();
+  }
+};
+
+function cargarCierreDeFecha(fecha) {
+  const cierreGuardado = cierresCaja[fecha];
+  const baseEl = document.getElementById('cierre-base-inicial');
+  const realEfEl = document.getElementById('cierre-real-efectivo');
+  const realTrEl = document.getElementById('cierre-real-transf');
+  const obsEl = document.getElementById('cierre-observaciones');
+
+  if (cierreGuardado) {
+    if (baseEl) baseEl.value = cierreGuardado.base_inicial ? new Intl.NumberFormat('es-CO').format(cierreGuardado.base_inicial) : '';
+    if (realEfEl) realEfEl.value = new Intl.NumberFormat('es-CO').format(cierreGuardado.contado_efectivo || 0);
+    if (realTrEl) realTrEl.value = new Intl.NumberFormat('es-CO').format(cierreGuardado.contado_transferencia || 0);
+    if (obsEl) obsEl.value = cierreGuardado.observaciones || '';
+  } else {
+    if (baseEl) baseEl.value = '';
+    if (realEfEl) realEfEl.value = '';
+    if (realTrEl) realTrEl.value = '';
+    if (obsEl) obsEl.value = '';
+  }
+
+  calcularCierreCaja(true);
+}
+
+function calcularCierreCaja() {
+  const fecha = document.getElementById('cierre-fecha')?.value || obtenerFechaLocalYYYYMMDD(new Date());
+  const baseInicial = leerNumeroInput('cierre-base-inicial');
+
+  let ventasEfectivo = 0;
+  let ventasTransferencia = 0;
+  let cuotasIniciales = 0;
+  let abonosInicialesFiado = 0;
+
+  historialGlobal.forEach(venta => {
+    if (venta.fecha_filtro !== fecha) return;
+    const totalVenta = Number(venta.total_venta) || 0;
+
+    if (venta.metodo_pago === 'Efectivo') {
+      ventasEfectivo += totalVenta;
+    } else if (venta.metodo_pago === 'Transferencia') {
+      ventasTransferencia += totalVenta;
+    } else if (venta.metodo_pago === 'Plataforma (Crédito)') {
+      cuotasIniciales += Number(venta.cuota_inicial) || 0;
+    } else if (venta.metodo_pago === 'Fiado') {
+      if (Array.isArray(venta.abonos)) {
+        venta.abonos.forEach(a => {
+          if (a.nota === 'Abono inicial al fiar') abonosInicialesFiado += Number(a.monto) || 0;
+        });
+      }
+    }
+  });
+
+  let ingresosEfectivo = 0;
+  let egresosEfectivo = 0;
+  let ingresosTransf = 0;
+  let egresosTransf = 0;
+
+  movimientosCaja.forEach(mov => {
+    if (obtenerFechaLocalYYYYMMDD(mov.fecha) !== fecha) return;
+    const val = Number(mov.valor) || 0;
+    const metodo = mov.metodo || 'efectivo';
+
+    if (metodo === 'transferencia') {
+      if (mov.tipo === 'ingreso') ingresosTransf += val;
+      else if (mov.tipo === 'egreso') egresosTransf += val;
+    } else {
+      if (mov.tipo === 'ingreso') ingresosEfectivo += val;
+      else if (mov.tipo === 'egreso') egresosEfectivo += val;
+    }
+  });
+
+  const esperadoEfectivo = baseInicial + ventasEfectivo + cuotasIniciales + abonosInicialesFiado + ingresosEfectivo - egresosEfectivo;
+  const esperadoTransf = ventasTransferencia + ingresosTransf - egresosTransf;
+  const esperadoTotal = esperadoEfectivo + esperadoTransf;
+
+  cierreCalculadoActual = {
+    fecha,
+    baseInicial,
+    ventasEfectivo,
+    ventasTransferencia,
+    cuotasIniciales,
+    abonosInicialesFiado,
+    ingresosEfectivo,
+    egresosEfectivo,
+    ingresosTransf,
+    egresosTransf,
+    esperadoEfectivo,
+    esperadoTransf,
+    esperadoTotal
+  };
+
+  // Pintar totales esperados y desgloses
+  document.getElementById('cierre-esp-efectivo').textContent = formatearMoneda(esperadoEfectivo);
+  document.getElementById('cierre-esp-transf').textContent = formatearMoneda(esperadoTransf);
+  document.getElementById('cierre-esp-total').textContent = formatearMoneda(esperadoTotal);
+
+  document.getElementById('cierre-det-efectivo').innerHTML = `
+    <div class="cierre-desglose-row"><span>Base inicial:</span><strong>${formatearMoneda(baseInicial)}</strong></div>
+    <div class="cierre-desglose-row"><span>Ventas efectivo:</span><strong>+ ${formatearMoneda(ventasEfectivo)}</strong></div>
+    ${cuotasIniciales > 0 ? `<div class="cierre-desglose-row"><span>Cuotas iniciales (Créditos):</span><strong>+ ${formatearMoneda(cuotasIniciales)}</strong></div>` : ''}
+    ${abonosInicialesFiado > 0 ? `<div class="cierre-desglose-row"><span>Abonos iniciales (Fiados):</span><strong>+ ${formatearMoneda(abonosInicialesFiado)}</strong></div>` : ''}
+    <div class="cierre-desglose-row"><span>Ingresos extra (Ef.):</span><strong style="color:#16a34a;">+ ${formatearMoneda(ingresosEfectivo)}</strong></div>
+    <div class="cierre-desglose-row"><span>Egresos (Ef.):</span><strong style="color:#dc2626;">- ${formatearMoneda(egresosEfectivo)}</strong></div>
+  `;
+
+  document.getElementById('cierre-det-transf').innerHTML = `
+    <div class="cierre-desglose-row"><span>Ventas transferencia:</span><strong>+ ${formatearMoneda(ventasTransferencia)}</strong></div>
+    <div class="cierre-desglose-row"><span>Ingresos extra (Tr.):</span><strong style="color:#16a34a;">+ ${formatearMoneda(ingresosTransf)}</strong></div>
+    <div class="cierre-desglose-row"><span>Egresos (Tr.):</span><strong style="color:#dc2626;">- ${formatearMoneda(egresosTransf)}</strong></div>
+  `;
+
+  // Estado del día (Abierta vs Cerrada)
+  const estadoBox = document.getElementById('cierre-estado-dia');
+  const cierrePrevio = cierresCaja[fecha];
+  if (estadoBox) {
+    if (cierrePrevio) {
+      const horaGuardado = new Date(cierrePrevio.fecha_guardado).toLocaleTimeString('es-CO', { timeStyle: 'short' });
+      estadoBox.innerHTML = `<span class="badge-mov ingreso"><i class="fas fa-lock"></i> Cerrada (${horaGuardado})</span>`;
+    } else {
+      estadoBox.innerHTML = `<span class="badge-mov" style="background:#fef3c7; color:#b45309; border:1px solid #fde68a;"><i class="fas fa-lock-open"></i> Caja Abierta</span>`;
+    }
+  }
+
+  actualizarCuadreCierre();
+}
+
+function actualizarCuadreCierre() {
+  if (!cierreCalculadoActual) return;
+  const realEfStr = document.getElementById('cierre-real-efectivo')?.value.trim() || '';
+  const realTrStr = document.getElementById('cierre-real-transf')?.value.trim() || '';
+  const cuadreBox = document.getElementById('cierre-cuadre-box');
+  if (!cuadreBox) return;
+
+  if (realEfStr === '' && realTrStr === '') {
+    cuadreBox.style.display = 'none';
+    return;
+  }
+
+  const contadoEf = realEfStr !== '' ? leerNumeroInput('cierre-real-efectivo') : cierreCalculadoActual.esperadoEfectivo;
+  const contadoTr = realTrStr !== '' ? leerNumeroInput('cierre-real-transf') : cierreCalculadoActual.esperadoTransf;
+
+  const difEf = realEfStr !== '' ? (contadoEf - cierreCalculadoActual.esperadoEfectivo) : 0;
+  const difTr = realTrStr !== '' ? (contadoTr - cierreCalculadoActual.esperadoTransf) : 0;
+
+  cuadreBox.style.display = 'block';
+
+  if (difEf === 0 && difTr === 0) {
+    cuadreBox.className = 'cierre-cuadre-box ok';
+    cuadreBox.innerHTML = `
+      <div style="display:flex; align-items:center; gap:10px; font-weight:700; font-size:14px;">
+        <i class="fas fa-check-circle" style="font-size:20px;"></i>
+        <span>¡Excelente! La caja está completamente cuadrada.</span>
+      </div>
+    `;
+    return;
+  }
+
+  const hayFaltante = difEf < 0 || difTr < 0;
+  cuadreBox.className = hayFaltante ? 'cierre-cuadre-box alerta' : 'cierre-cuadre-box sobrante';
+
+  let html = '';
+
+  if (realEfStr !== '') {
+    if (difEf < 0) {
+      const monto = Math.abs(difEf);
+      html += `
+        <div class="cierre-ajuste-item">
+          <div><strong>Efectivo:</strong> Faltan <strong>${formatearMoneda(monto)}</strong> en caja. <small style="display:block;">¿Se sacó dinero para un gasto sin anotar?</small></div>
+          <button type="button" class="btn-ajuste-rapido egreso" onclick="abrirMovimientoDesdeCierre('egreso', ${monto}, 'efectivo')">
+            <i class="fas fa-minus-circle"></i> Anotar Egreso (${formatearMoneda(monto)})
+          </button>
+        </div>
+      `;
+    } else if (difEf > 0) {
+      html += `
+        <div class="cierre-ajuste-item">
+          <div><strong>Efectivo:</strong> Sobran <strong>${formatearMoneda(difEf)}</strong> en caja. <small style="display:block;">¿Ingresó dinero extra sin registrar?</small></div>
+          <button type="button" class="btn-ajuste-rapido ingreso" onclick="abrirMovimientoDesdeCierre('ingreso', ${difEf}, 'efectivo')">
+            <i class="fas fa-plus-circle"></i> Anotar Ingreso (${formatearMoneda(difEf)})
+          </button>
+        </div>
+      `;
+    } else {
+      html += `<div class="cierre-ajuste-item"><div><strong>Efectivo:</strong> Cuadrado ($0 diferencia)</div></div>`;
+    }
+  }
+
+  if (realTrStr !== '') {
+    if (difTr < 0) {
+      const monto = Math.abs(difTr);
+      html += `
+        <div class="cierre-ajuste-item">
+          <div><strong>Transferencia:</strong> Faltan <strong>${formatearMoneda(monto)}</strong>. <small style="display:block;">¿Pagaste algo por transferencia sin anotar?</small></div>
+          <button type="button" class="btn-ajuste-rapido egreso" onclick="abrirMovimientoDesdeCierre('egreso', ${monto}, 'transferencia')">
+            <i class="fas fa-minus-circle"></i> Anotar Egreso Tr. (${formatearMoneda(monto)})
+          </button>
+        </div>
+      `;
+    } else if (difTr > 0) {
+      html += `
+        <div class="cierre-ajuste-item">
+          <div><strong>Transferencia:</strong> Sobran <strong>${formatearMoneda(difTr)}</strong>. <small style="display:block;">¿Llegó un pago o ingreso extra por transferencia?</small></div>
+          <button type="button" class="btn-ajuste-rapido ingreso" onclick="abrirMovimientoDesdeCierre('ingreso', ${difTr}, 'transferencia')">
+            <i class="fas fa-plus-circle"></i> Anotar Ingreso Tr. (${formatearMoneda(difTr)})
+          </button>
+        </div>
+      `;
+    } else {
+      html += `<div class="cierre-ajuste-item"><div><strong>Transferencia:</strong> Cuadrada ($0 diferencia)</div></div>`;
+    }
+  }
+
+  cuadreBox.innerHTML = html;
+}
+
+window.abrirMovimientoDesdeCierre = function(tipo = 'egreso', montoSugerido = 0, metodoSugerido = 'efectivo') {
+  const fechaCierre = document.getElementById('cierre-fecha')?.value || obtenerFechaLocalYYYYMMDD(new Date());
+  const hoy = obtenerFechaLocalYYYYMMDD(new Date());
+  fechaMovimientoForzada = (fechaCierre !== hoy) ? fechaCierre : null;
+
+  document.getElementById('form-movimiento').reset();
+
+  const radioTipo = document.querySelector(`input[name="mov_tipo"][value="${tipo}"]`);
+  if (radioTipo) radioTipo.checked = true;
+
+  const radioMetodo = document.querySelector(`input[name="mov_metodo"][value="${metodoSugerido}"]`);
+  if (radioMetodo) radioMetodo.checked = true;
+
+  const inputValor = document.getElementById('mov-valor');
+  if (inputValor && montoSugerido > 0) {
+    inputValor.value = new Intl.NumberFormat('es-CO').format(montoSugerido);
+  }
+
+  document.getElementById('modal-movimiento').style.display = 'flex';
+  setTimeout(() => document.getElementById('mov-concepto')?.focus(), 100);
+};
+
+window.guardarCierreCaja = async function() {
+  if (!cierreCalculadoActual) return;
+
+  if (!navigator.onLine) {
+    Swal.fire({ icon: 'error', title: 'Sin internet', text: 'Necesitas conexión para guardar el cierre de caja.', confirmButtonColor: '#ef4444' });
+    return;
+  }
+
+  const realEfStr = document.getElementById('cierre-real-efectivo')?.value.trim() || '';
+  const realTrStr = document.getElementById('cierre-real-transf')?.value.trim() || '';
+
+  if (realEfStr === '' && realTrStr === '') {
+    Swal.fire({
+      icon: 'warning',
+      title: 'Falta el conteo real',
+      text: 'Escribe cuánto contaste en Efectivo y/o Transferencia antes de cerrar la caja.',
+      confirmButtonColor: '#0ea5e9'
+    });
+    return;
+  }
+
+  const contadoEf = realEfStr !== '' ? leerNumeroInput('cierre-real-efectivo') : 0;
+  const contadoTr = realTrStr !== '' ? leerNumeroInput('cierre-real-transf') : 0;
+  const difEf = contadoEf - cierreCalculadoActual.esperadoEfectivo;
+  const difTr = contadoTr - cierreCalculadoActual.esperadoTransf;
+  const difTotal = difEf + difTr;
+  const observaciones = document.getElementById('cierre-observaciones')?.value.trim() || '';
+
+  if (difEf !== 0 || difTr !== 0) {
+    const confirmacion = await Swal.fire({
+      icon: 'warning',
+      title: 'Hay una diferencia en caja',
+      html: `Efectivo: <b>${difEf >= 0 ? '+' : ''}${formatearMoneda(difEf)}</b><br>Transferencia: <b>${difTr >= 0 ? '+' : ''}${formatearMoneda(difTr)}</b><br><br>¿Deseas guardar el cierre con esta diferencia o prefieres registrar primero el ingreso/egreso?`,
+      showCancelButton: true,
+      confirmButtonText: 'Guardar así',
+      cancelButtonText: 'Volver y ajustar',
+      confirmButtonColor: '#f59e0b',
+      cancelButtonColor: '#64748b'
+    });
+    if (!confirmacion.isConfirmed) return;
+  }
+
+  const btn = document.getElementById('btn-guardar-cierre');
+  btn.disabled = true;
+  btn.innerHTML = `<i class="fas fa-spinner fa-spin"></i> Guardando...`;
+
+  try {
+    const registroCierre = {
+      fecha: cierreCalculadoActual.fecha,
+      fecha_guardado: new Date().toISOString(),
+      responsable: document.getElementById('global-nombre-usuario')?.textContent || 'Administrador',
+      base_inicial: cierreCalculadoActual.baseInicial,
+      esperado_efectivo: cierreCalculadoActual.esperadoEfectivo,
+      esperado_transferencia: cierreCalculadoActual.esperadoTransf,
+      esperado_total: cierreCalculadoActual.esperadoTotal,
+      contado_efectivo: contadoEf,
+      contado_transferencia: contadoTr,
+      contado_total: contadoEf + contadoTr,
+      diferencia_efectivo: difEf,
+      diferencia_transferencia: difTr,
+      diferencia_total: difTotal,
+      estado: (difEf === 0 && difTr === 0) ? 'cuadrado' : 'con_diferencia',
+      observaciones: observaciones
+    };
+
+    await set(dbRef(db, `negocios/${currentUID}/cierres_caja/${cierreCalculadoActual.fecha}`), registroCierre);
+
+    Swal.fire({
+      icon: 'success',
+      title: '¡Cierre de Caja Guardado!',
+      text: `Cierre del ${cierreCalculadoActual.fecha} registrado correctamente.`,
+      confirmButtonColor: '#10b981'
+    });
+  } catch (err) {
+    console.error(err);
+    Swal.fire({ icon: 'error', title: 'Error', text: 'No se pudo guardar el cierre de caja.', confirmButtonColor: '#ef4444' });
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = `<i class="fas fa-lock"></i> Confirmar y Guardar Cierre`;
+  }
+};
+
+function renderizarHistorialCierres() {
+  const tbody = document.getElementById('tabla-cierres');
+  if (!tbody) return;
+  tbody.innerHTML = '';
+
+  const lista = Object.values(cierresCaja).sort((a, b) => (a.fecha < b.fecha ? 1 : -1));
+  if (lista.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="6" style="text-align: center; padding: 20px; color: var(--text-muted);">No hay cierres guardados todavía.</td></tr>`;
+    return;
+  }
+
+  lista.forEach(c => {
+    const esCuadrado = c.estado === 'cuadrado' || (c.diferencia_efectivo === 0 && c.diferencia_transferencia === 0);
+    const difTotal = (Number(c.diferencia_efectivo) || 0) + (Number(c.diferencia_transferencia) || 0);
+    const badge = esCuadrado
+      ? `<span class="badge-mov ingreso">Cuadrado</span>`
+      : `<span class="badge-mov egreso">${difTotal > 0 ? '+' : ''}${formatearMoneda(difTotal)}</span>`;
+
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td><strong>${c.fecha}</strong><div style="font-size:11px; color:var(--text-muted);">${c.responsable || ''}</div></td>
+      <td style="text-align: right; font-size:12px;">
+        <div>Ef: ${formatearMoneda(c.esperado_efectivo)}</div>
+        <div style="color:#0284c7;">Tr: ${formatearMoneda(c.esperado_transferencia)}</div>
+      </td>
+      <td style="text-align: right; font-size:12px; font-weight:600;">
+        <div>Ef: ${formatearMoneda(c.contado_efectivo)}</div>
+        <div style="color:#0284c7;">Tr: ${formatearMoneda(c.contado_transferencia)}</div>
+      </td>
+      <td style="text-align: center;">${badge}</td>
+      <td style="font-size:12px;">${c.observaciones || '-'}</td>
+      <td style="text-align: center;">
+        <button onclick="eliminarCierreCaja('${c.fecha}')" style="background: none; border: none; color: #ef4444; cursor: pointer;" title="Eliminar cierre"><i class="fas fa-trash-alt"></i></button>
+      </td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+
+window.eliminarCierreCaja = function(fecha) {
+  Swal.fire({
+    title: `¿Eliminar cierre del ${fecha}?`,
+    text: "Podrás volver a realizar el cierre de ese día.",
+    icon: 'warning',
+    showCancelButton: true,
+    confirmButtonColor: '#ef4444',
+    cancelButtonColor: '#64748b',
+    confirmButtonText: 'Sí, eliminar',
+    cancelButtonText: 'Cancelar'
+  }).then(async (result) => {
+    if (result.isConfirmed) {
+      try {
+        await remove(dbRef(db, `negocios/${currentUID}/cierres_caja/${fecha}`));
+        Swal.fire({ icon: 'success', title: 'Cierre eliminado', showConfirmButton: false, timer: 1200 });
+      } catch (e) {
+        Swal.fire({ icon: 'error', title: 'Error al eliminar' });
+      }
+    }
+  });
+};
+
+// Eventos de inputs del Cierre de Caja
+const cierreFechaEl = document.getElementById('cierre-fecha');
+if (cierreFechaEl) {
+  cierreFechaEl.addEventListener('change', (e) => cargarCierreDeFecha(e.target.value));
+}
+
+['cierre-base-inicial', 'cierre-real-efectivo', 'cierre-real-transf'].forEach(id => {
+  const el = document.getElementById(id);
+  if (el) {
+    el.addEventListener('input', function() {
+      const val = this.value.replace(/\D/g, '');
+      this.value = val ? new Intl.NumberFormat('es-CO').format(val) : '';
+      if (id === 'cierre-base-inicial') calcularCierreCaja();
+      else actualizarCuadreCierre();
+    });
+  }
+});
 
 // ==============================================================
 // MODAL: DETALLE DE PRODUCTOS VENDIDOS Y GANANCIA
@@ -434,8 +903,13 @@ window.registrarAbonoFiado = async function(idVenta) {
       </div>
       <label style="display:block; text-align:left; font-size:12px; margin-bottom:4px;">Monto que abona hoy ($):</label>
       <input id="swal-abono-monto" class="swal2-input" style="margin:0 0 12px 0; width:100%;" placeholder="Ej: 50000" value="${saldoActual}">
-      <label style="display:block; text-align:left; font-size:12px; margin-bottom:4px;">Nota / Método (Opcional):</label>
-      <input id="swal-abono-nota" class="swal2-input" style="margin:0 0 12px 0; width:100%;" placeholder="Ej: Efectivo, Nequi...">
+      <label style="display:block; text-align:left; font-size:12px; margin-bottom:4px;">Medio en que paga:</label>
+      <select id="swal-abono-metodo" class="swal2-input" style="margin:0 0 12px 0; width:100%;">
+        <option value="efectivo">Efectivo</option>
+        <option value="transferencia">Transferencia</option>
+      </select>
+      <label style="display:block; text-align:left; font-size:12px; margin-bottom:4px;">Nota (Opcional):</label>
+      <input id="swal-abono-nota" class="swal2-input" style="margin:0 0 12px 0; width:100%;" placeholder="Ej: Nequi, parcial...">
       <label style="display:flex; align-items:center; gap:8px; font-size:12px; cursor:pointer; text-align:left;">
         <input type="checkbox" id="swal-abono-flujo" checked>
         <span>Registrar también este abono como Ingreso en Flujo de Caja</span>
@@ -448,6 +922,7 @@ window.registrarAbonoFiado = async function(idVenta) {
     preConfirm: () => {
       const montoRaw = document.getElementById('swal-abono-monto').value.replace(/\D/g, '');
       const monto = Number(montoRaw);
+      const metodo = document.getElementById('swal-abono-metodo').value;
       const nota = document.getElementById('swal-abono-nota').value.trim();
       const sumarCaja = document.getElementById('swal-abono-flujo').checked;
       if (!monto || monto <= 0) {
@@ -458,7 +933,7 @@ window.registrarAbonoFiado = async function(idVenta) {
         Swal.showValidationMessage(`El abono no puede superar el saldo pendiente (${formatearMoneda(saldoActual)}).`);
         return false;
       }
-      return { monto, nota, sumarCaja };
+      return { monto, metodo, nota, sumarCaja };
     }
   });
 
@@ -474,6 +949,7 @@ window.registrarAbonoFiado = async function(idVenta) {
     abonosPrevios.push({
       fecha: new Date().toISOString(),
       monto: formValues.monto,
+      metodo: formValues.metodo,
       nota: formValues.nota || 'Abono a deuda'
     });
 
@@ -491,6 +967,7 @@ window.registrarAbonoFiado = async function(idVenta) {
     if (formValues.sumarCaja) {
       await set(push(dbRef(db, `negocios/${currentUID}/movimientos_caja`)), {
         tipo: 'ingreso',
+        metodo: formValues.metodo,
         es_abono_fiado: true,
         concepto: `Abono fiado: ${venta.cliente} (${venta.comprobante || ''})${formValues.nota ? ' - ' + formValues.nota : ''}`,
         valor: formValues.monto,
@@ -607,12 +1084,16 @@ function procesarTablaFlujoCaja() {
       const fechaLegible = new Date(mov.fecha).toLocaleString('es-CO', { dateStyle: 'short', timeStyle: 'short' });
       const badgeClass = mov.tipo === 'egreso' ? 'egreso' : 'ingreso';
       const badgeText = mov.tipo === 'egreso' ? 'Egreso' : 'Ingreso';
+      const medioTexto = (mov.metodo === 'transferencia') ? 'Transferencia' : 'Efectivo';
       const signo = mov.tipo === 'egreso' ? '-' : '+';
       const color = mov.tipo === 'egreso' ? '#dc2626' : '#16a34a';
 
       tr.innerHTML = `
         <td>${fechaLegible}</td>
-        <td><span class="badge-mov ${badgeClass}">${badgeText}</span></td>
+        <td>
+          <span class="badge-mov ${badgeClass}">${badgeText}</span>
+          <div style="font-size:10px; color:var(--text-muted); margin-top:3px;">${medioTexto}</div>
+        </td>
         <td>${mov.concepto}</td>
         <td style="text-align: right; color: ${color}; font-weight: bold;">${signo} ${formatearMoneda(valorNum)}</td>
         <td style="text-align: center;">
@@ -694,11 +1175,13 @@ function formatearMoneda(valor) {
 // REGISTRO Y ELIMINACIÓN DE MOVIMIENTOS (INGRESOS/EGRESOS)
 // ==============================================================
 window.abrirModalMovimiento = function() {
+  fechaMovimientoForzada = null;
   document.getElementById('form-movimiento').reset();
   document.getElementById('modal-movimiento').style.display = 'flex';
 };
 
 window.cerrarModalMovimiento = function() {
+  fechaMovimientoForzada = null;
   document.getElementById('modal-movimiento').style.display = 'none';
 };
 
@@ -724,19 +1207,27 @@ if (formMov) {
     btn.disabled = true;
 
     try {
-      const tipo = document.querySelector('input[name="mov_tipo"]:checked').value;
+      const tipo = document.querySelector('input[name="mov_tipo"]:checked')?.value || 'egreso';
+      const metodo = document.querySelector('input[name="mov_metodo"]:checked')?.value || 'efectivo';
       const concepto = document.getElementById('mov-concepto').value;
       const valor = Number(document.getElementById('mov-valor').value.replace(/\D/g, ''));
 
+      let fechaISO = new Date().toISOString();
+      if (fechaMovimientoForzada) {
+        const [a, m, d] = fechaMovimientoForzada.split('-').map(Number);
+        fechaISO = new Date(a, m - 1, d, 18, 0, 0).toISOString();
+      }
+
       await set(push(dbRef(db, `negocios/${currentUID}/movimientos_caja`)), {
         tipo: tipo,
+        metodo: metodo,
         concepto: concepto,
         valor: valor,
-        fecha: new Date().toISOString()
+        fecha: fechaISO
       });
 
       cerrarModalMovimiento();
-      Swal.fire({ icon: 'success', title: 'Movimiento Registrado', showConfirmButton: false, timer: 1500 });
+      Swal.fire({ icon: 'success', title: 'Movimiento Registrado', showConfirmButton: false, timer: 1300 });
     } catch (error) {
       Swal.fire({ icon: 'error', title: 'Error', text: 'No se pudo guardar el movimiento.', confirmButtonColor: '#ef4444' });
     } finally {
