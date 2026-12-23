@@ -9,7 +9,11 @@ const urlsToCache = [
   '/manifest.json',
   '/logo.png',
   '/icon-192.png',
-  '/icon-512.png'
+  '/icon-512.png',
+  '/iconos/panel.png',
+  '/iconos/pos.png',
+  '/iconos/inventario.png',
+  '/iconos/historial.png'
 ];
 
 self.addEventListener('install', event => {
