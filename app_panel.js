@@ -1443,40 +1443,6 @@ if (formAjustes) {
   });
 }
 
-    const btn = document.getElementById('btn-guardar-ajustes');
-    btn.innerHTML = `<i class="fas fa-spinner fa-spin"></i> Guardando...`;
-    btn.disabled = true;
-
-    try {
-      let logoFinal = document.getElementById('ajustes-logo-preview').src;
-      if (logoFinal.includes(window.location.origin) && !document.getElementById('ajustes-logo-preview').dataset.nuevo) logoFinal = "";
-
-      const perfilUpdates = {
-        nombre_comercial: document.getElementById('ajustes-nombre').value,
-        documento: document.getElementById('ajustes-nit').value,
-        propietario: document.getElementById('ajustes-propietario').value,
-        telefono: document.getElementById('ajustes-telefono').value,
-        direccion: document.getElementById('ajustes-direccion').value
-      };
-      if (logoFinal && logoFinal.startsWith('data:image')) perfilUpdates.logo = logoFinal;
-
-      const legalUpdates = {
-        prefijo_documento: document.getElementById('ajustes-prefijo').value,
-        leyenda: document.getElementById('ajustes-leyenda').value
-      };
-
-      await update(dbRef(db, `negocios/${currentUID}/perfil`), perfilUpdates);
-      await update(dbRef(db, `negocios/${currentUID}/configuracion_legal`), legalUpdates);
-      Swal.fire({ icon: 'success', title: 'Ajustes Guardados', confirmButtonColor: '#10b981' });
-    } catch (error) {
-      Swal.fire({ icon: 'error', title: 'Error', text: 'No se pudieron guardar los ajustes.', confirmButtonColor: '#e53935' });
-    } finally {
-      btn.innerHTML = `<i class="fas fa-save"></i> Guardar Cambios`;
-      btn.disabled = false;
-    }
-  });
-}
-
 window.cerrarSesion = function(e) {
   if (e) e.preventDefault();
   Swal.fire({
