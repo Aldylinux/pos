@@ -1,4 +1,4 @@
-const CACHE_NAME = 'premium-pos-v41';
+const CACHE_NAME = 'premium-pos-v42';
 
 const urlsToCache = [
   '/',

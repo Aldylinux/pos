@@ -32,6 +32,7 @@ let resumenVentasPeriodo = { totalVendido: 0, totalCosto: 0, totalGanancia: 0 };
 let miGrafica = null;
 let cierreCalculadoActual = null;
 let fechaMovimientoForzada = null;
+let nuevoLogoBase64 = null;
 
 function obtenerFechaLocalYYYYMMDD(fechaInput = new Date()) {
   const d = fechaInput instanceof Date ? fechaInput : new Date(fechaInput);
@@ -1338,22 +1339,58 @@ window.eliminarMovimiento = function(id) {
   });
 };
 
-// ==============================================================
-// FORMULARIO DE AJUSTES DEL NEGOCIO
-// ==============================================================
+function comprimirLogo(archivo) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.readAsDataURL(archivo);
+    reader.onload = (event) => {
+      const img = new Image();
+      img.src = event.target.result;
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        const MAX = 350;
+        let width = img.width;
+        let height = img.height;
+        if (width > height) {
+          if (width > MAX) { height = Math.round(height * (MAX / width)); width = MAX; }
+        } else {
+          if (height > MAX) { width = Math.round(width * (MAX / height)); height = MAX; }
+        }
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, width, height);
+
+        // Mantiene transparencia en PNG; si pesa mucho, comprime a JPEG
+        let resultado = canvas.toDataURL('image/png');
+        if (resultado.length > 350000) {
+          resultado = canvas.toDataURL('image/jpeg', 0.82);
+        }
+        resolve(resultado);
+      };
+      img.onerror = reject;
+    };
+    reader.onerror = reject;
+  });
+}
+
 const logoFile = document.getElementById('ajustes-logo-file');
 if (logoFile) {
-  logoFile.addEventListener('change', function(e) {
+  logoFile.addEventListener('change', async function(e) {
     const file = e.target.files[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onload = function(event) {
-        const preview = document.getElementById('ajustes-logo-preview');
-        if (preview) { preview.src = event.target.result; preview.style.display = 'block'; preview.dataset.nuevo = "true"; }
-        const icon = document.getElementById('ajustes-logo-icon');
-        if (icon) icon.style.display = 'none';
-      };
-      reader.readAsDataURL(file);
+    if (!file) return;
+    try {
+      nuevoLogoBase64 = await comprimirLogo(file);
+      const preview = document.getElementById('ajustes-logo-preview');
+      if (preview) {
+        preview.src = nuevoLogoBase64;
+        preview.style.display = 'block';
+      }
+      const icon = document.getElementById('ajustes-logo-icon');
+      if (icon) icon.style.display = 'none';
+    } catch (err) {
+      console.error('Error procesando el logo:', err);
+      Swal.fire({ icon: 'error', title: 'Imagen no válida', text: 'Prueba con otro archivo PNG o JPG.', confirmButtonColor: '#e53935' });
     }
   });
 }
@@ -1366,6 +1403,45 @@ if (formAjustes) {
       Swal.fire({ icon: 'error', title: 'Sin conexión', text: 'No puedes guardar los ajustes sin internet.', confirmButtonColor: '#e53935' });
       return;
     }
+
+    const btn = document.getElementById('btn-guardar-ajustes');
+    btn.innerHTML = `<i class="fas fa-spinner fa-spin"></i> Guardando...`;
+    btn.disabled = true;
+
+    try {
+      const perfilUpdates = {
+        nombre_comercial: document.getElementById('ajustes-nombre').value,
+        documento: document.getElementById('ajustes-nit').value,
+        propietario: document.getElementById('ajustes-propietario').value,
+        telefono: document.getElementById('ajustes-telefono').value,
+        direccion: document.getElementById('ajustes-direccion').value
+      };
+
+      if (nuevoLogoBase64) {
+        perfilUpdates.logo = nuevoLogoBase64;
+      }
+
+      const legalUpdates = {
+        prefijo_documento: document.getElementById('ajustes-prefijo').value,
+        leyenda: document.getElementById('ajustes-leyenda').value
+      };
+
+      await update(dbRef(db, `negocios/${currentUID}/perfil`), perfilUpdates);
+      await update(dbRef(db, `negocios/${currentUID}/configuracion_legal`), legalUpdates);
+
+      nuevoLogoBase64 = null;
+      if (logoFile) logoFile.value = '';
+
+      Swal.fire({ icon: 'success', title: 'Ajustes Guardados', confirmButtonColor: '#10b981' });
+    } catch (error) {
+      console.error('Error guardando ajustes:', error);
+      Swal.fire({ icon: 'error', title: 'Error', text: 'No se pudieron guardar los ajustes.', confirmButtonColor: '#e53935' });
+    } finally {
+      btn.innerHTML = `<i class="fas fa-save"></i> Guardar Cambios`;
+      btn.disabled = false;
+    }
+  });
+}
 
     const btn = document.getElementById('btn-guardar-ajustes');
     btn.innerHTML = `<i class="fas fa-spinner fa-spin"></i> Guardando...`;
