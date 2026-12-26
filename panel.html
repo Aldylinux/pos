@@ -17,7 +17,7 @@
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   
-  <link rel="stylesheet" href="style.css?v=38.0">
+  <link rel="stylesheet" href="style.css?v=41.0">
 </head>
 <body>
 
@@ -110,12 +110,12 @@
             </div>
           </div>
           
-          <div class="dash-card">
-            <div class="dash-icon" style="color: #0ea5e9; background: #e0f2fe;"><i class="fas fa-chart-bar"></i></div>
+          <div class="dash-card clickable" onclick="abrirModalCierreCaja()" title="Clic para abrir el Cierre de Caja de hoy">
+            <div class="dash-icon" style="color: #0ea5e9; background: #e0f2fe;"><i class="fas fa-cash-register"></i></div>
             <div class="dash-info">
-              <h4>Ganancia Neta</h4>
-              <h2 id="dash-ganancia">$0</h2>
-              <span class="trend normal">Tras costos y flujo de caja</span>
+              <h4>Dinero en Caja</h4>
+              <h2 id="dash-dinero-caja">$0</h2>
+              <span class="trend normal" id="dash-dinero-caja-detalle">Ef: $0 · Tr: $0</span>
             </div>
           </div>
 
@@ -368,7 +368,7 @@
 
           <div class="cierre-box transferencia">
             <div class="cierre-box-header">
-              <span><i class="fas fa-university" style="color: #0284c7;"></i> Debe haber en Transferencia</span>
+              <span><i class="fas fa-university" style="color: #0284c7;"></i> Transferencias Recibidas Hoy</span>
             </div>
             <div class="cierre-box-total" id="cierre-esp-transf">$0</div>
             <div class="cierre-desglose" id="cierre-det-transf"></div>
@@ -679,6 +679,6 @@
     }
   </script>
 
-  <script type="module" src="app_panel.js?v=37.0"></script>
+  <script type="module" src="app_panel.js?v=41.0"></script>
 </body>
 </html>

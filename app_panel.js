@@ -25,6 +25,7 @@ let initialLoad = true;
 let historialGlobal = [];
 let movimientosCaja = [];
 let cierresCaja = {};
+let aperturasCaja = {};
 let inventarioBase = {};
 let detalleProductosPeriodo = [];
 let resumenVentasPeriodo = { totalVendido: 0, totalCosto: 0, totalGanancia: 0 };
@@ -112,9 +113,26 @@ function cargarDatosCompletos() {
   onValue(dbRef(db, `negocios/${currentUID}/cierres_caja`), (snapshot) => {
     cierresCaja = snapshot.exists() ? snapshot.val() : {};
     actualizarBotonEstadoCierre();
+    procesarDashboard();
     if (document.getElementById('modal-cierre-caja')?.style.display === 'flex') {
-      calcularCierreCaja(false);
+      calcularCierreCaja();
       renderizarHistorialCierres();
+    }
+  });
+
+  onValue(dbRef(db, `negocios/${currentUID}/aperturas_caja`), (snapshot) => {
+    aperturasCaja = snapshot.exists() ? snapshot.val() : {};
+    procesarDashboard();
+    if (document.getElementById('modal-cierre-caja')?.style.display === 'flex') {
+      const fechaSel = document.getElementById('cierre-fecha')?.value;
+      if (fechaSel && !cierresCaja[fechaSel]) {
+        const baseGuardada = Number(aperturasCaja[fechaSel]?.base_inicial) || 0;
+        const baseEl = document.getElementById('cierre-base-inicial');
+        if (baseEl && document.activeElement !== baseEl) {
+          baseEl.value = baseGuardada > 0 ? new Intl.NumberFormat('es-CO').format(baseGuardada) : '';
+        }
+      }
+      calcularCierreCaja();
     }
   });
 
@@ -149,7 +167,7 @@ function actualizarAmbasPestanas() {
     window.renderizarTablaFiados();
   }
   if (document.getElementById('modal-cierre-caja')?.style.display === 'flex') {
-    calcularCierreCaja(false);
+    calcularCierreCaja();
   }
 }
 
@@ -241,7 +259,6 @@ function procesarDashboard() {
   let ventasTotales = 0;
   let gananciaSoloVentas = 0;
   let totalCostoVentas = 0;
-  let gananciaNeta = 0;
   let cuentasPorCobrar = 0;
   let cantidadProductosVendidos = 0;
   let totalFiadosPendientes = 0;
@@ -321,18 +338,57 @@ function procesarDashboard() {
     totalGanancia: gananciaSoloVentas
   };
 
-  gananciaNeta = gananciaSoloVentas;
-  movimientosCaja.forEach(mov => {
-    if (mov.es_abono_fiado) return;
-    const fechaMovObj = new Date(mov.fecha);
-    if (fechaMovObj >= inicio && fechaMovObj <= fin) {
-      if (mov.tipo === 'egreso') gananciaNeta -= Number(mov.valor) || 0;
-      else if (mov.tipo === 'ingreso') gananciaNeta += Number(mov.valor) || 0;
+  // Calcular Dinero en Caja de HOY (antes de cerrar caja; al cerrar queda en $0)
+  const hoy = obtenerFechaLocalYYYYMMDD(new Date());
+  const elDineroCaja = document.getElementById('dash-dinero-caja');
+  const elDineroDetalle = document.getElementById('dash-dinero-caja-detalle');
+
+  if (cierresCaja[hoy]) {
+    if (elDineroCaja) elDineroCaja.textContent = formatearMoneda(0);
+    if (elDineroDetalle) {
+      elDineroDetalle.className = 'trend up';
+      elDineroDetalle.textContent = 'Caja cerrada hoy';
     }
-  });
+  } else {
+    const baseHoy = Number(aperturasCaja[hoy]?.base_inicial) || 0;
+    let efHoy = baseHoy;
+    let trHoy = 0;
+
+    historialGlobal.forEach(venta => {
+      if (venta.fecha_filtro !== hoy) return;
+      const totalV = Number(venta.total_venta) || 0;
+      if (venta.metodo_pago === 'Efectivo') efHoy += totalV;
+      else if (venta.metodo_pago === 'Transferencia') trHoy += totalV;
+      else if (venta.metodo_pago === 'Plataforma (Crédito)') efHoy += Number(venta.cuota_inicial) || 0;
+      else if (venta.metodo_pago === 'Fiado' && Array.isArray(venta.abonos)) {
+        venta.abonos.forEach(a => {
+          if (a.nota === 'Abono inicial al fiar') efHoy += Number(a.monto) || 0;
+        });
+      }
+    });
+
+    movimientosCaja.forEach(mov => {
+      if (obtenerFechaLocalYYYYMMDD(mov.fecha) !== hoy) return;
+      const val = Number(mov.valor) || 0;
+      const metodo = mov.metodo || 'efectivo';
+      if (metodo === 'transferencia') {
+        // Solo ingresos por transferencia; egresos bancarios no restan del cajón
+        if (mov.tipo === 'ingreso') trHoy += val;
+      } else {
+        if (mov.tipo === 'ingreso') efHoy += val;
+        else if (mov.tipo === 'egreso') efHoy -= val;
+      }
+    });
+
+    const totalEnCajaHoy = efHoy + trHoy;
+    if (elDineroCaja) elDineroCaja.textContent = formatearMoneda(totalEnCajaHoy);
+    if (elDineroDetalle) {
+      elDineroDetalle.className = 'trend normal';
+      elDineroDetalle.textContent = `Ef: ${formatearMoneda(efHoy)} · Tr: ${formatearMoneda(trHoy)}`;
+    }
+  }
 
   document.getElementById('dash-ventas').textContent = formatearMoneda(ventasTotales);
-  document.getElementById('dash-ganancia').textContent = formatearMoneda(gananciaNeta);
   document.getElementById('dash-creditos').textContent = formatearMoneda(cuentasPorCobrar);
   document.getElementById('dash-cant-prods').textContent = cantidadProductosVendidos;
 
@@ -387,6 +443,7 @@ window.cambiarSubtabCierre = function(vista) {
 
 function cargarCierreDeFecha(fecha) {
   const cierreGuardado = cierresCaja[fecha];
+  const aperturaGuardada = aperturasCaja[fecha];
   const baseEl = document.getElementById('cierre-base-inicial');
   const realEfEl = document.getElementById('cierre-real-efectivo');
   const realTrEl = document.getElementById('cierre-real-transf');
@@ -398,13 +455,14 @@ function cargarCierreDeFecha(fecha) {
     if (realTrEl) realTrEl.value = new Intl.NumberFormat('es-CO').format(cierreGuardado.contado_transferencia || 0);
     if (obsEl) obsEl.value = cierreGuardado.observaciones || '';
   } else {
-    if (baseEl) baseEl.value = '';
+    const baseDia = Number(aperturaGuardada?.base_inicial) || 0;
+    if (baseEl) baseEl.value = baseDia > 0 ? new Intl.NumberFormat('es-CO').format(baseDia) : '';
     if (realEfEl) realEfEl.value = '';
     if (realTrEl) realTrEl.value = '';
     if (obsEl) obsEl.value = '';
   }
 
-  calcularCierreCaja(true);
+  calcularCierreCaja();
 }
 
 function calcularCierreCaja() {
@@ -455,7 +513,8 @@ function calcularCierreCaja() {
   });
 
   const esperadoEfectivo = baseInicial + ventasEfectivo + cuotasIniciales + abonosInicialesFiado + ingresosEfectivo - egresosEfectivo;
-  const esperadoTransf = ventasTransferencia + ingresosTransf - egresosTransf;
+  // Transferencia solo suma lo recibido hoy (los egresos bancarios van como dato informativo aparte)
+  const esperadoTransf = ventasTransferencia + ingresosTransf;
   const esperadoTotal = esperadoEfectivo + esperadoTransf;
 
   cierreCalculadoActual = {
@@ -474,7 +533,6 @@ function calcularCierreCaja() {
     esperadoTotal
   };
 
-  // Pintar totales esperados y desgloses
   document.getElementById('cierre-esp-efectivo').textContent = formatearMoneda(esperadoEfectivo);
   document.getElementById('cierre-esp-transf').textContent = formatearMoneda(esperadoTransf);
   document.getElementById('cierre-esp-total').textContent = formatearMoneda(esperadoTotal);
@@ -491,10 +549,14 @@ function calcularCierreCaja() {
   document.getElementById('cierre-det-transf').innerHTML = `
     <div class="cierre-desglose-row"><span>Ventas transferencia:</span><strong>+ ${formatearMoneda(ventasTransferencia)}</strong></div>
     <div class="cierre-desglose-row"><span>Ingresos extra (Tr.):</span><strong style="color:#16a34a;">+ ${formatearMoneda(ingresosTransf)}</strong></div>
-    <div class="cierre-desglose-row"><span>Egresos (Tr.):</span><strong style="color:#dc2626;">- ${formatearMoneda(egresosTransf)}</strong></div>
+    ${egresosTransf > 0 ? `
+      <div class="cierre-desglose-row" style="margin-top:6px; padding-top:6px; border-top:1px dashed var(--border-color); color:#64748b;">
+        <span>Pagado desde Nequi/Banco (informativo):</span>
+        <strong style="color:#dc2626;">- ${formatearMoneda(egresosTransf)}</strong>
+      </div>
+    ` : ''}
   `;
 
-  // Estado del día (Abierta vs Cerrada)
   const estadoBox = document.getElementById('cierre-estado-dia');
   const cierrePrevio = cierresCaja[fecha];
   if (estadoBox) {
@@ -575,10 +637,7 @@ function actualizarCuadreCierre() {
       const monto = Math.abs(difTr);
       html += `
         <div class="cierre-ajuste-item">
-          <div><strong>Transferencia:</strong> Faltan <strong>${formatearMoneda(monto)}</strong>. <small style="display:block;">¿Pagaste algo por transferencia sin anotar?</small></div>
-          <button type="button" class="btn-ajuste-rapido egreso" onclick="abrirMovimientoDesdeCierre('egreso', ${monto}, 'transferencia')">
-            <i class="fas fa-minus-circle"></i> Anotar Egreso Tr. (${formatearMoneda(monto)})
-          </button>
+          <div><strong>Transferencia:</strong> Faltan <strong>${formatearMoneda(monto)}</strong> por confirmar en cuenta. <small style="display:block;">Revisa los comprobantes del día o si el cliente pagó en efectivo.</small></div>
         </div>
       `;
     } else if (difTr > 0) {
@@ -780,6 +839,26 @@ if (cierreFechaEl) {
     });
   }
 });
+
+const baseInicialCierreEl = document.getElementById('cierre-base-inicial');
+if (baseInicialCierreEl) {
+  baseInicialCierreEl.addEventListener('change', async () => {
+    if (!currentUID || !navigator.onLine) return;
+    const fecha = document.getElementById('cierre-fecha')?.value || obtenerFechaLocalYYYYMMDD(new Date());
+    if (cierresCaja[fecha]) return;
+    const montoBase = leerNumeroInput('cierre-base-inicial');
+    try {
+      await set(dbRef(db, `negocios/${currentUID}/aperturas_caja/${fecha}`), {
+        fecha: fecha,
+        base_inicial: montoBase,
+        hora_apertura: new Date().toISOString(),
+        responsable: document.getElementById('global-nombre-usuario')?.textContent || 'Administrador'
+      });
+    } catch (e) {
+      console.error('Error guardando base inicial:', e);
+    }
+  });
+}
 
 // ==============================================================
 // MODAL: DETALLE DE PRODUCTOS VENDIDOS Y GANANCIA

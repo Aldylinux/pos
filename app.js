@@ -23,6 +23,12 @@ let currentUID = null;
 let initialLoad = true;
 let totalGlobalVenta = 0;
 let cuentaRegresivaInterval;
+let aperturaCajaVerificada = false;
+
+function obtenerFechaHoyCol() {
+  const f = new Date();
+  return `${f.getFullYear()}-${String(f.getMonth() + 1).padStart(2, '0')}-${String(f.getDate()).padStart(2, '0')}`;
+}
 
 function actualizarEstadoRed() {
   const isOnline = navigator.onLine;
@@ -218,6 +224,7 @@ function procesarEstadoLicencia(licencia, serverTime, numProductos, numVentas, p
   // 1. SI TIENE MÁS DE 1.5 DÍAS, O SI ESTÁ EN PRUEBA Y AÚN LE QUEDA TIEMPO: ¡OCULTAR MODAL!
   if (diasRestantes > 1.5 || (licencia.estado === 'prueba' && diasRestantes > 0)) {
       modal.style.display = 'none';
+      verificarAperturaCajaHoy();
       return;
   }
 
@@ -306,6 +313,7 @@ window.activarPrueba = async function() {
 
 window.cerrarModalLicencia = function() {
    document.getElementById('modal-licencia').style.display = 'none';
+   verificarAperturaCajaHoy();
 }
 
 function iniciarCuentaRegresivaSoporte() {
@@ -1144,4 +1152,86 @@ window.iniciarTour = function() {
   });
   
   tourObj.drive();
+}
+
+// ==============================================================
+// APERTURA DE CAJA DIARIA (BASE INICIAL DE HOY)
+// ==============================================================
+async function verificarAperturaCajaHoy() {
+  const uid = currentUID || (auth.currentUser && auth.currentUser.uid);
+  if (!uid || aperturaCajaVerificada || !navigator.onLine) return;
+
+  aperturaCajaVerificada = true;
+  const hoy = obtenerFechaHoyCol();
+
+  try {
+    const [aperturaSnap, cierreSnap] = await Promise.all([
+      get(ref(db, `negocios/${uid}/aperturas_caja/${hoy}`)),
+      get(ref(db, `negocios/${uid}/cierres_caja/${hoy}`))
+    ]);
+
+    // Si ya se registró base hoy o la caja de hoy ya está cerrada, no vuelve a preguntar
+    if (aperturaSnap.exists() || cierreSnap.exists()) return;
+
+    if (!window.Swal) return;
+
+    const result = await Swal.fire({
+      title: 'Base inicial hoy',
+      html: `
+        <p style="font-size: 13px; color: #64748b; margin-bottom: 14px;">
+          Antes de iniciar operaciones hoy (<b>${hoy}</b>), ingresa el efectivo con el que abres caja:
+        </p>
+        <input id="swal-base-inicial-hoy" class="swal2-input" placeholder="Ej: 100.000" inputmode="numeric" style="margin: 0 auto; width: 100%; font-size: 20px; font-weight: bold; text-align: center;">
+      `,
+      icon: 'info',
+      showDenyButton: true,
+      confirmButtonText: '<i class="fas fa-check"></i> Confirmar base',
+      denyButtonText: 'Iniciar en $0',
+      confirmButtonColor: '#10b981',
+      denyButtonColor: '#64748b',
+      allowOutsideClick: false,
+      allowEscapeKey: false,
+      didOpen: () => {
+        const input = document.getElementById('swal-base-inicial-hoy');
+        if (input) {
+          input.focus();
+          input.addEventListener('input', function() {
+            const val = this.value.replace(/\D/g, '');
+            this.value = val ? new Intl.NumberFormat('es-CO').format(val) : '';
+          });
+        }
+      },
+      preConfirm: () => {
+        const raw = document.getElementById('swal-base-inicial-hoy')?.value.replace(/\D/g, '') || '';
+        if (raw === '') {
+          Swal.showValidationMessage('Escribe un valor o elige "Iniciar en $0".');
+          return false;
+        }
+        return Number(raw);
+      }
+    });
+
+    const montoBase = result.isConfirmed ? Number(result.value || 0) : 0;
+    const responsable = document.getElementById('global-nombre-usuario')?.textContent || 'Cajero';
+
+    await set(ref(db, `negocios/${uid}/aperturas_caja/${hoy}`), {
+      fecha: hoy,
+      base_inicial: montoBase,
+      hora_apertura: new Date().toISOString(),
+      responsable: responsable
+    });
+
+    Swal.fire({
+      icon: 'success',
+      title: 'Caja abierta',
+      text: `Base inicial de hoy: ${formatearMoneda(montoBase)}`,
+      toast: true,
+      position: 'top-end',
+      showConfirmButton: false,
+      timer: 2500
+    });
+  } catch (err) {
+    console.error('Error verificando apertura de caja:', err);
+    aperturaCajaVerificada = false;
+  }
 }
